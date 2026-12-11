@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>快捷查询</title>
+  <style>
+    :root {
+      --bg-canvas: #000000;
+      --bg-card: #16181c;
+      --bg-card-hover: #1d1f23;
+      --bg-input: #202327;
+      --text-primary: #e7e9ea;
+      --text-secondary: #71767b;
+      --accent: #1d9bf0;
+      --accent-hover: #1a8cd8;
+      --accent-soft: rgba(29, 155, 240, 0.12);
+      --border: #2f3336;
+      --success: #00ba7c;
+      --grid-line: rgba(29, 155, 240, 0.045);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      background-color: var(--bg-canvas);
+      background-image:
+        radial-gradient(circle at 18% 12%, rgba(29, 155, 240, 0.14), transparent 42%),
+        radial-gradient(circle at 82% 85%, rgba(120, 86, 255, 0.10), transparent 45%),
+        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+      background-size: auto, auto, 32px 32px, 32px 32px;
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      display: flex;
+      justify-content: center;
+    }
+
+    .x-shell {
+      width: 100%;
+      max-width: 1200px;
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 1fr;
+    }
+
+    @media (min-width: 768px) {
+      .x-shell {
+        grid-template-columns: 84px minmax(520px, 600px);
+        justify-content: center;
+      }
+    }
+
+    @media (min-width: 1120px) {
+      .x-shell {
+        grid-template-columns: 240px minmax(540px, 600px) 310px;
+        gap: 0 24px;
+        justify-content: center;
+      }
+    }
+
+    .left-rail {
+      display: none;
+    }
+
+    @media (min-width: 768px) {
+      .left-rail {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        padding: 16px 16px 24px;
+        position: sticky;
+        top: 0;
+        height: 100vh;
+      }
+    }
+
+    @media (min-width: 1120px) {
+      .left-rail {
+        align-items: flex-start;
+        padding: 16px 12px 24px;
+      }
+    }
+
+    .brand-mark {
+      width: 48px;
+      height: 48px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-primary);
+      font-size: 24px;
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+
+    .rail-item {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 12px 14px;
+      border-radius: 9999px;
+      color: var(--text-primary);
+      font-size: 18px;
+      font-weight: 500;
+      text-decoration: none;
+      width: fit-content;
+    }
+
+    .rail-item:hover {
+      background: rgba(231, 233, 234, 0.08);
+    }
+
+    .rail-label {
+      display: none;
+    }
+
+    @media (min-width: 1120px) {
+      .rail-label {
+        display: inline;
+      }
+    }
+
+    .main-feed {
+      min-height: 100vh;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(12px);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .feed-header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .feed-title {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 9999px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+    }
+
+    .portal-section {
+      padding: 20px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .link-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 16px 18px;
+      border-radius: 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      text-decoration: none;
+      color: var(--text-primary);
+      transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .link-card:hover {
+      background: var(--bg-card-hover);
+      border-color: rgba(29, 155, 240, 0.55);
+      transform: translateY(-1px);
+    }
+
+    .link-card-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .link-card-tag {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+    }
+
+    .link-card-title {
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .link-card-url {
+      font-size: 12px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .link-action-btn {
+      flex-shrink: 0;
+      padding: 9px 16px;
+      border-radius: 9999px;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .link-card:hover .link-action-btn {
+      background: var(--accent-hover);
+    }
+
+    .link-card.secondary .link-action-btn {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(29, 155, 240, 0.35);
+    }
+
+    .context-stream {
+      padding: 16px 18px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .mini-tweet {
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(22, 24, 28, 0.72);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--text-secondary);
+    }
+
+    .right-rail {
+      display: none;
+    }
+
+    @media (min-width: 1120px) {
+      .right-rail {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        padding: 14px 4px 24px;
+        position: sticky;
+        top: 0;
+        height: fit-content;
+      }
+    }
+
+    .search-pill {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 9999px;
+      padding: 11px 16px;
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    .side-panel {
+      background: rgba(22, 24, 28, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .side-panel-title {
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .side-note {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+  </style>
+</head>
+<body>
+  <div class="x-shell">
+    <aside class="left-rail">
+      <div class="brand-mark">𝕏</div>
+      <a class="rail-item" href="#portal">
+        <span>⚡</span>
+        <span class="rail-label">快捷查询</span>
+      </a>
+    </aside>
+
+    <main class="main-feed" id="portal">
+      <header class="feed-header">
+        <h1 class="feed-title">查询入口</h1>
+        <span class="status-pill">
+          <span class="status-dot"></span>
+          自适应
+        </span>
+      </header>
+
+      <section class="portal-section">
+        <a class="link-card" href="https://example.com/violation-check" target="_blank" rel="noopener noreferrer">
+          <div class="link-card-meta">
+            <span class="link-card-tag">01</span>
+            <span class="link-card-title">查询违规帖</span>
+            <span class="link-card-url">https://x.com/i/jf/under_the_hood</span>
+          </div>
+          <span class="link-action-btn">打开</span>
+        </a>
+
+        <a class="link-card secondary" href="https://example.com/reach-check" target="_blank" rel="noopener noreferrer">
+          <div class="link-card-meta">
+            <span class="link-card-tag">02</span>
+            <span class="link-card-title">限流查询链接</span>
+            <span class="link-card-url">https://shadowbanradar.com/zh</span>
+          </div>
+          <span class="link-action-btn">打开</span>
+        </a>
+      </section>
+
+      <section class="context-stream">
+        <div class="mini-tweet">违规与限流状态核查快捷入口</div>
+        <div class="mini-tweet">违规贴建议马上删除</div>
+      </section>
+    </main>
+
+    <aside class="right-rail">
+      <div class="search-pill">快捷查询入口</div>
+      <div class="side-panel">
+        <div class="side-panel-title">链接配置</div>
+        <p class="side-note">修改 href 地址即可生效</p>
+      </div>
+    </aside>
+  </div>
+</body>
+</html>
