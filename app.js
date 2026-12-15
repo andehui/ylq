@@ -22,7 +22,9 @@ function renderEntries(entries) {
   container.innerHTML = entries.map(entry => `
     <article class="entry" data-id="${entry.id}">
       <div class="entry-header">
-        <h2 class="entry-title">${escapeHtml(entry.title)}</h2>
+        <h2 class="entry-title">
+          <a href="detail.html?id=${encodeURIComponent(entry.id)}">${escapeHtml(entry.title)}</a>
+        </h2>
       </div>
       <div class="meta">
         <span>${escapeHtml(entry.person)}</span>
@@ -32,12 +34,8 @@ function renderEntries(entries) {
         <span>更新 ${entry.updated}</span>
       </div>
       <div class="summary">${escapeHtml(entry.summary)}</div>
-      <div class="content">${escapeHtml(entry.content)}</div>
       <div class="meta">
         ${(entry.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')}
-      </div>
-      <div class="sources">
-        <strong>来源：</strong>${(entry.sources || []).map(s => escapeHtml(s)).join(' · ')}
       </div>
     </article>
   `).join('');
@@ -69,7 +67,6 @@ function filterEntries() {
     return matchesQuery && matchesCategory;
   });
 
-  // 按日期倒序
   filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
   renderEntries(filtered);
 }
