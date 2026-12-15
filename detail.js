@@ -1,3 +1,48 @@
+function parseCSV(text) {
+  const lines = text.trim().split(/\r?\n/);
+  if (lines.length < 2) return [];
+  const headers = lines[0].split(',').map(h => h.trim());
+  const result = [];
+
+  for (let i = 1; i < lines.length; i++) {
+    if (!lines[i].trim()) continue;
+    const row = parseCSVLine(lines[i]);
+    if (row.length < headers.length) continue;
+    const obj = {};
+    headers.forEach((h, idx) => {
+      obj[h] = row[idx] || '';
+    });
+    obj.sources = obj.sources ? obj.sources.split('|').map(s => s.trim()).filter(Boolean) : [];
+    obj.tags = obj.tags ? obj.tags.split('|').map(s => s.trim()).filter(Boolean) : [];
+    result.push(obj);
+  }
+  return result;
+}
+
+function parseCSVLine(line) {
+  const result = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (c === ',' && !inQuotes) {
+      result.push(current);
+      current = '';
+    } else {
+      current += c;
+    }
+  }
+  result.push(current);
+  return result;
+}
+
 async function loadDetail() {
   const params = new URLSearchParams(window.location.search);
   const id = params.get('id');
@@ -10,9 +55,10 @@ async function loadDetail() {
   }
 
   try {
-    const res = await fetch('data.json');
-    const data = await res.json();
-    const entry = (data.entries || []).find(e => e.id === id);
+    const res = await fetch('data.csv');
+    const text = await res.text();
+    const entries = parseCSV(text);
+    const entry = entries.find(e => e.id === id);
 
     if (!entry) {
       container.innerHTML = '<div class="no-results">未找到该条目</div>';
