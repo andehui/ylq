@@ -189,6 +189,12 @@ main {
   min-height: 100px;
 }
 
+.ad-slot-top {
+  margin-top: 0;
+  margin-bottom: 1.5rem;
+  min-height: 90px;
+}
+
 footer {
   text-align: center;
   padding: 2rem 1rem;
