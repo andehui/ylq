@@ -14,7 +14,6 @@ function parseCSV(text) {
     headers.forEach((h, idx) => {
       obj[h] = row[idx] || '';
     });
-    // 处理多值字段
     obj.sources = obj.sources ? obj.sources.split('|').map(s => s.trim()).filter(Boolean) : [];
     obj.tags = obj.tags ? obj.tags.split('|').map(s => s.trim()).filter(Boolean) : [];
     result.push(obj);
@@ -65,35 +64,42 @@ function renderEntries(entries) {
     return;
   }
 
-  container.innerHTML = entries.map(entry => `
-    <article class="entry" data-id="${entry.id}">
-      <div class="entry-header">
-        <h2 class="entry-title">
-          <a href="detail.html?id=${encodeURIComponent(entry.id)}">${escapeHtml(entry.title)}</a>
-        </h2>
-      </div>
-      <div class="meta">
-        <span>${escapeHtml(entry.person)}</span>
-        <span>·</span>
-        <span>${entry.date}</span>
-        <span>·</span>
-        <span>更新 ${entry.updated}</span>
-      </div>
-      <div class="summary">${escapeHtml(entry.summary)}</div>
-      <div class="meta">
-        ${(entry.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')}
-      </div>
-    </article>
-  `).join('');
+  container.innerHTML = entries.map(entry => {
+    const detailUrl = `detail.html?id=${encodeURIComponent(entry.id)}`;
+    return `
+      <article class="entry" data-id="${entry.id}">
+        <div class="entry-header">
+          <h2 class="entry-title">
+            <a href="${detailUrl}">${escapeHtml(entry.title)}</a>
+          </h2>
+        </div>
+        <div class="meta">
+          <span>${escapeHtml(entry.person)}</span>
+          <span>·</span>
+          <span>${entry.date}</span>
+          <span>·</span>
+          <span>更新 ${entry.updated}</span>
+        </div>
+        <div class="summary">
+          <a href="${detailUrl}" class="summary-link">
+            ${escapeHtml(entry.summary)} <span class="read-more-tip">[查看详情 →]</span>
+          </a>
+        </div>
+        <div class="meta">
+          ${(entry.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')}
+        </div>
+      </article>
+    `;
+  }).join('');
 }
 
 function escapeHtml(str) {
   if (!str) return '';
   return str
-    .replace(/&/g, '&')
-    .replace(/</g, '<')
-    .replace(/>/g, '>')
-    .replace(/"/g, '"');
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 function filterEntries() {

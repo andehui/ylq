@@ -67,7 +67,7 @@ async function loadDetail() {
     }
 
     titleEl.textContent = entry.title;
-    document.title = entry.title + ' · 黑料资料库';
+    document.title = entry.title + ' · 娱乐圈吃🍉🍉';
 
     container.innerHTML = `
       <div class="meta">
@@ -96,10 +96,10 @@ async function loadDetail() {
 function escapeHtml(str) {
   if (!str) return '';
   return str
-    .replace(/&/g, '&')
-    .replace(/</g, '<')
-    .replace(/>/g, '>')
-    .replace(/"/g, '"');
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 loadDetail();
