@@ -1,7 +1,8 @@
 let allEntries = [];
 
 function parseCSV(text) {
-  const lines = text.trim().split(/\r?\n/);
+  const cleanText = text.replace(/^\uFEFF/, '');
+  const lines = cleanText.trim().split(/\r?\n/);
   if (lines.length < 2) return [];
   const headers = lines[0].split(',').map(h => h.trim());
   const result = [];

@@ -21,6 +21,10 @@ body {
   min-height: 100vh;
 }
 
+a {
+  text-decoration: none;
+}
+
 header {
   padding: 2.5rem 1.5rem 1.5rem;
   text-align: center;
@@ -33,9 +37,20 @@ h1 {
   letter-spacing: -0.5px;
 }
 
-.brand-link {
-  color: inherit;
-  text-decoration: none;
+.brand-link,
+.brand-link:link,
+.brand-link:visited,
+.brand-link:hover,
+.brand-link:active {
+  color: var(--text);
+  text-decoration: none !important;
+  border-bottom: none !important;
+  display: inline-block;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.brand-link:hover {
+  opacity: 0.9;
 }
 
 .subtitle {
@@ -167,7 +182,7 @@ main {
 }
 
 .ad-slot {
-  margin-top: 3rem;
+  margin-top: 2.5rem;
   background: var(--card);
   border: 1px dashed var(--border);
   border-radius: 12px;
@@ -198,7 +213,7 @@ footer {
 }
 
 .social-links a:hover {
-  text-decoration: underline;
+  opacity: 0.85;
 }
 
 .entry-title a {
