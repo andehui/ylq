@@ -181,12 +181,68 @@ main {
   color: var(--text);
 }
 
+.pagination {
+  margin-top: 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.pagination-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.page-btn {
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 0.5rem 0.9rem;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+}
+
+.page-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.page-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.page-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.page-ellipsis {
+  color: var(--muted);
+  padding: 0 0.25rem;
+}
+
+.page-info {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
 .ad-slot {
   margin-top: 2.5rem;
   background: var(--card);
-  border: 1px dashed var(--border);
+  border: 1px solid var(--border);
   border-radius: 12px;
   min-height: 100px;
+  overflow: hidden;
+  padding: 0.5rem;
 }
 
 .ad-slot-top {
@@ -275,6 +331,12 @@ footer {
 .detail-article .content {
   font-size: 1.05rem;
   line-height: 1.8;
+}
+
+.no-results {
+  text-align: center;
+  color: var(--muted);
+  padding: 2.5rem 1rem;
 }
 
 @media (max-width: 600px) {

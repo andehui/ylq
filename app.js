@@ -1,19 +1,56 @@
 let allEntries = [];
+let filteredEntries = [];
+let currentPage = 1;
+const PAGE_SIZE = 20;
 
 function parseCSV(text) {
   const cleanText = text.replace(/^\uFEFF/, '');
-  const lines = cleanText.trim().split(/\r?\n/);
-  if (lines.length < 2) return [];
-  const headers = lines[0].split(',').map(h => h.trim());
+  const records = [];
+  let row = [];
+  let current = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < cleanText.length; i++) {
+    const c = cleanText[i];
+    if (c === '"') {
+      if (inQuotes && cleanText[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (c === ',' && !inQuotes) {
+      row.push(current);
+      current = '';
+    } else if ((c === '\n' || c === '\r') && !inQuotes) {
+      if (c === '\r' && cleanText[i + 1] === '\n') i++;
+      row.push(current);
+      if (row.some(cell => cell.trim() !== '')) {
+        records.push(row);
+      }
+      row = [];
+      current = '';
+    } else {
+      current += c;
+    }
+  }
+  if (current !== '' || row.length > 0) {
+    row.push(current);
+    if (row.some(cell => cell.trim() !== '')) {
+      records.push(row);
+    }
+  }
+
+  if (records.length < 2) return [];
+  const headers = records[0].map(h => h.trim());
   const result = [];
 
-  for (let i = 1; i < lines.length; i++) {
-    if (!lines[i].trim()) continue;
-    const row = parseCSVLine(lines[i]);
-    if (row.length < headers.length) continue;
+  for (let i = 1; i < records.length; i++) {
+    const r = records[i];
+    if (r.length < headers.length) continue;
     const obj = {};
     headers.forEach((h, idx) => {
-      obj[h] = row[idx] || '';
+      obj[h] = (r[idx] || '').trim();
     });
     obj.sources = obj.sources ? obj.sources.split('|').map(s => s.trim()).filter(Boolean) : [];
     obj.tags = obj.tags ? obj.tags.split('|').map(s => s.trim()).filter(Boolean) : [];
@@ -22,40 +59,32 @@ function parseCSV(text) {
   return result;
 }
 
-function parseCSVLine(line) {
-  const result = [];
-  let current = '';
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (c === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        current += '"';
-        i++;
-      } else {
-        inQuotes = !inQuotes;
-      }
-    } else if (c === ',' && !inQuotes) {
-      result.push(current);
-      current = '';
-    } else {
-      current += c;
-    }
-  }
-  result.push(current);
-  return result;
-}
-
 async function loadData() {
   try {
     const res = await fetch('data.csv');
     const text = await res.text();
     allEntries = parseCSV(text);
-    renderEntries(allEntries);
+    filteredEntries = [...allEntries];
+    const params = new URLSearchParams(window.location.search);
+    const pageParam = parseInt(params.get('page'), 10);
+    currentPage = (!isNaN(pageParam) && pageParam > 0) ? pageParam : 1;
+    renderCurrentPage();
   } catch (e) {
     document.getElementById('entriesContainer').innerHTML =
       '<div class="no-results">数据加载失败，请检查 data.csv 文件</div>';
   }
+}
+
+function renderCurrentPage() {
+  const totalPages = Math.max(1, Math.ceil(filteredEntries.length / PAGE_SIZE));
+  if (currentPage > totalPages) currentPage = totalPages;
+  if (currentPage < 1) currentPage = 1;
+
+  const startIdx = (currentPage - 1) * PAGE_SIZE;
+  const pageItems = filteredEntries.slice(startIdx, startIdx + PAGE_SIZE);
+
+  renderEntries(pageItems);
+  renderPagination(totalPages);
 }
 
 function renderEntries(entries) {
@@ -94,6 +123,57 @@ function renderEntries(entries) {
   }).join('');
 }
 
+function renderPagination(totalPages) {
+  const paginationEl = document.getElementById('paginationContainer');
+  if (!filteredEntries.length || totalPages <= 1) {
+    paginationEl.innerHTML = filteredEntries.length
+      ? `<div class="page-info">共 ${filteredEntries.length} 条记录</div>`
+      : '';
+    return;
+  }
+
+  let buttonsHtml = '';
+
+  buttonsHtml += `<button class="page-btn" ${currentPage === 1 ? 'disabled' : ''} data-page="${currentPage - 1}">上一页</button>`;
+
+  for (let p = 1; p <= totalPages; p++) {
+    if (
+      p === 1 ||
+      p === totalPages ||
+      (p >= currentPage - 2 && p <= currentPage + 2)
+    ) {
+      buttonsHtml += `<button class="page-btn ${p === currentPage ? 'active' : ''}" data-page="${p}">${p}</button>`;
+    } else if (
+      (p === currentPage - 3 && p > 1) ||
+      (p === currentPage + 3 && p < totalPages)
+    ) {
+      buttonsHtml += `<span class="page-ellipsis">...</span>`;
+    }
+  }
+
+  buttonsHtml += `<button class="page-btn" ${currentPage === totalPages ? 'disabled' : ''} data-page="${currentPage + 1}">下一页</button>`;
+
+  paginationEl.innerHTML = `
+    <div class="pagination-controls">${buttonsHtml}</div>
+    <div class="page-info">第 ${currentPage} / ${totalPages} 页 · 每页 ${PAGE_SIZE} 条 · 共 ${filteredEntries.length} 条</div>
+  `;
+
+  paginationEl.querySelectorAll('.page-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (btn.disabled) return;
+      const targetPage = parseInt(btn.getAttribute('data-page'), 10);
+      if (!isNaN(targetPage) && targetPage !== currentPage) {
+        currentPage = targetPage;
+        const url = new URL(window.location);
+        url.searchParams.set('page', currentPage);
+        window.history.replaceState({}, '', url);
+        renderCurrentPage();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+  });
+}
+
 function escapeHtml(str) {
   if (!str) return '';
   return str
@@ -107,7 +187,7 @@ function filterEntries() {
   const query = document.getElementById('searchInput').value.toLowerCase().trim();
   const category = document.getElementById('categoryFilter').value;
 
-  const filtered = allEntries.filter(entry => {
+  filteredEntries = allEntries.filter(entry => {
     const matchesQuery = !query ||
       (entry.title || '').toLowerCase().includes(query) ||
       (entry.person || '').toLowerCase().includes(query) ||
@@ -120,8 +200,12 @@ function filterEntries() {
     return matchesQuery && matchesCategory;
   });
 
-  filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
-  renderEntries(filtered);
+  filteredEntries.sort((a, b) => new Date(b.date) - new Date(a.date));
+  currentPage = 1;
+  const url = new URL(window.location);
+  url.searchParams.delete('page');
+  window.history.replaceState({}, '', url);
+  renderCurrentPage();
 }
 
 document.getElementById('searchInput').addEventListener('input', filterEntries);
