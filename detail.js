@@ -54,41 +54,6 @@ function parseCSV(text) {
   return result;
 }
 
-function renderPrevNextNav(entries, currentId) {
-  const prevBtn = document.getElementById('prevPost');
-  const nextBtn = document.getElementById('nextPost');
-  if (!prevBtn || !nextBtn || !Array.isArray(entries)) return;
-
-  const currentIndex = entries.findIndex(e => String(e.id) === String(currentId));
-  if (currentIndex === -1) return;
-
-  const prevEntry = currentIndex > 0 ? entries[currentIndex - 1] : null;
-  const nextEntry = currentIndex < entries.length - 1 ? entries[currentIndex + 1] : null;
-
-  const prevTitleEl = prevBtn.querySelector('.nav-title');
-  const nextTitleEl = nextBtn.querySelector('.nav-title');
-
-  if (prevEntry) {
-    prevBtn.href = `detail.html?id=${encodeURIComponent(prevEntry.id)}`;
-    prevTitleEl.textContent = prevEntry.title || '查看上一条';
-    prevBtn.classList.remove('disabled');
-  } else {
-    prevBtn.href = 'javascript:void(0)';
-    prevTitleEl.textContent = '已经是第一条了';
-    prevBtn.classList.add('disabled');
-  }
-
-  if (nextEntry) {
-    nextBtn.href = `detail.html?id=${encodeURIComponent(nextEntry.id)}`;
-    nextTitleEl.textContent = nextEntry.title || '查看下一条';
-    nextBtn.classList.remove('disabled');
-  } else {
-    nextBtn.href = 'javascript:void(0)';
-    nextTitleEl.textContent = '已经是最后一条了';
-    nextBtn.classList.add('disabled');
-  }
-}
-
 async function loadDetail() {
   const params = new URLSearchParams(window.location.search);
   const id = params.get('id');
@@ -104,8 +69,7 @@ async function loadDetail() {
     const res = await fetch('data.csv');
     const text = await res.text();
     const entries = parseCSV(text);
-    const currentIndex = entries.findIndex(e => String(e.id) === String(id));
-    const entry = currentIndex !== -1 ? entries[currentIndex] : null;
+    const entry = entries.find(e => e.id === id);
 
     if (!entry) {
       container.innerHTML = '<div class="no-results">未找到该条目</div>';
@@ -120,9 +84,7 @@ async function loadDetail() {
       <div class="meta">
         <span>${escapeHtml(entry.person)}</span>
         <span>·</span>
-        <span>${escapeHtml(entry.date)}</span>
-        <span>·</span>
-        <span>更新 ${escapeHtml(entry.updated)}</span>
+        <span>${entry.date}</span>
         <span>·</span>
         <span>${escapeHtml(entry.category)}</span>
       </div>
@@ -135,8 +97,6 @@ async function loadDetail() {
         <strong>来源：</strong>${(entry.sources || []).map(s => escapeHtml(s)).join(' · ')}
       </div>
     `;
-
-    renderPrevNextNav(entries, id);
   } catch (e) {
     container.innerHTML = '<div class="no-results">数据加载失败</div>';
   }
