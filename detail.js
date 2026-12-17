@@ -121,16 +121,14 @@ async function loadDetail() {
     titleEl.textContent = entry.title || '无标题';
     document.title = (entry.title || '详情') + ' · 娱乐圈吃🍉🍉';
 
-    const updatedHtml = getUpdatedText(entry);
-    const dateHtml = entry.date ? `<span>·</span><span>${escapeHtml(entry.date)}</span>` : '';
-    const updatedSeparator = updatedHtml ? `<span>·</span><span>${updatedHtml}</span>` : '';
+    const updatedText = getUpdatedText(entry);
+    const updatedHtml = updatedText ? `<span>·</span><span>${updatedText}</span>` : '';
     const categoryHtml = entry.category ? `<span>·</span><span>${escapeHtml(entry.category)}</span>` : '';
 
     container.innerHTML = `
       <div class="meta">
         <span>${escapeHtml(entry.person || '未知人物')}</span>
-        ${dateHtml}
-        ${updatedSeparator}
+        ${updatedHtml}
         ${categoryHtml}
       </div>
       <div class="summary">${escapeHtml(entry.summary)}</div>
