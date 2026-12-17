@@ -107,8 +107,6 @@ function renderEntries(entries) {
           <span>${escapeHtml(entry.person)}</span>
           <span>·</span>
           <span>${entry.date}</span>
-          <span>·</span>
-          <span>更新 ${entry.updated}</span>
         </div>
         <div class="summary">
           <a href="${detailUrl}" class="summary-link">
