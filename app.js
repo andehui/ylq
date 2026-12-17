@@ -47,7 +47,7 @@ function parseCSV(text) {
 
   for (let i = 1; i < records.length; i++) {
     const r = records[i];
-    if (!r[0] || !r[0].trim()) continue;
+    if (r.length < headers.length) continue;
     const obj = {};
     headers.forEach((h, idx) => {
       obj[h] = (r[idx] || '').trim();
@@ -106,8 +106,9 @@ function renderEntries(entries) {
         <div class="meta">
           <span>${escapeHtml(entry.person)}</span>
           <span>·</span>
-          <span>${escapeHtml(entry.date)}</span>
-          ${entry.updated ? `<span>·</span><span>更新 ${escapeHtml(entry.updated)}</span>` : ''}
+          <span>${entry.date}</span>
+          <span>·</span>
+          <span>更新 ${entry.updated}</span>
         </div>
         <div class="summary">
           <a href="${detailUrl}" class="summary-link">
