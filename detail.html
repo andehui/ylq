@@ -14,18 +14,16 @@
     <h1 id="pageTitle">加载中...</h1>
     
     <!-- 标题下方谷歌广告位 -->
-   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1805477885216561"
-     crossorigin="anonymous"></script>
-<!-- 劣迹艺人呀 -->
-<ins class="adsbygoogle"
-     style="display:block"
-     data-ad-client="ca-pub-1805477885216561"
-     data-ad-slot="5394119755"
-     data-ad-format="auto"
-     data-full-width-responsive="true"></ins>
-<script>
-     (adsbygoogle = window.adsbygoogle || []).push({});
-</script>
+    <div class="ad-container" style="margin: 16px auto; text-align: center; max-width: 100%; overflow: hidden;">
+      <ins class="adsbygoogle"
+           style="display:block"
+           data-ad-client="ca-pub-1805477885216561"
+           data-ad-slot="请替换为你的广告单元ID"
+           data-ad-format="auto"
+           data-full-width-responsive="true"></ins>
+      <script>
+           (adsbygoogle = window.adsbygoogle || []).push({});
+      </script>
     </div>
   </header>
 
@@ -34,36 +32,9 @@
       <div class="no-results">正在加载...</div>
     </article>
 
-    <nav id="postPagination" class="post-pagination" aria-label="上下篇导航">
-      <a id="prevPost" class="post-nav-link prev-post disabled" href="javascript:void(0)">
-        <span class="nav-label">← 上一条</span>
-        <span class="nav-title">没有更多了</span>
-      </a>
-      <a id="nextPost" class="post-nav-link next-post disabled" href="javascript:void(0)">
-        <span class="nav-label">下一条 →</span>
-        <span class="nav-title">没有更多了</span>
-      </a>
-    </nav>
+    <!-- 上一条 / 下一条 -->
+    <nav id="prevNextNav" class="prev-next-nav"></nav>
 
-
-
- <!-- 标题下方谷歌广告位 -->
-   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1805477885216561"
-     crossorigin="anonymous"></script>
-<!-- 劣迹艺人呀 -->
-<ins class="adsbygoogle"
-     style="display:block"
-     data-ad-client="ca-pub-1805477885216561"
-     data-ad-slot="5394119755"
-     data-ad-format="auto"
-     data-full-width-responsive="true"></ins>
-<script>
-     (adsbygoogle = window.adsbygoogle || []).push({});
-</script>
-    </div>
-
-
-    
     <div class="bottom-nav">
       <a href="index.html" class="back-btn">← 返回首页查看更多吃瓜内容</a>
     </div>
@@ -83,3 +54,228 @@
   <script src="detail.js"></script>
 </body>
 </html>
+```[cite: 1]
+
+---
+
+### 2. `detail.js` 完整代码（已去掉“更新日期”，并补全“上一条 / 下一条”跳转）
+
+```javascript
+function parseCSV(text) {
+  const cleanText = text.replace(/^\uFEFF/, '');
+  const records = [];
+  let row = [];
+  let current = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < cleanText.length; i++) {
+    const c = cleanText[i];
+    if (c === '"') {
+      if (inQuotes && cleanText[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (c === ',' && !inQuotes) {
+      row.push(current);
+      current = '';
+    } else if ((c === '\n' || c === '\r') && !inQuotes) {
+      if (c === '\r' && cleanText[i + 1] === '\n') i++;
+      row.push(current);
+      if (row.some(cell => cell.trim() !== '')) {
+        records.push(row);
+      }
+      row = [];
+      current = '';
+    } else {
+      current += c;
+    }
+  }
+  if (current !== '' || row.length > 0) {
+    row.push(current);
+    if (row.some(cell => cell.trim() !== '')) {
+      records.push(row);
+    }
+  }
+
+  if (records.length < 2) return [];
+  const headers = records[0].map(h => h.trim());
+  const result = [];
+
+  for (let i = 1; i < records.length; i++) {
+    const r = records[i];
+    if (r.length < headers.length) continue;
+    const obj = {};
+    headers.forEach((h, idx) => {
+      obj[h] = (r[idx] || '').trim();
+    });
+    obj.sources = obj.sources ? obj.sources.split('|').map(s => s.trim()).filter(Boolean) : [];
+    obj.tags = obj.tags ? obj.tags.split('|').map(s => s.trim()).filter(Boolean) : [];
+    result.push(obj);
+  }
+  return result;
+}
+
+function renderPrevNext(entries, currentIndex) {
+  const navEl = document.getElementById('prevNextNav');
+  if (!navEl || !entries.length || currentIndex < 0) return;
+
+  const prevEntry = currentIndex > 0 ? entries[currentIndex - 1] : null;
+  const nextEntry = currentIndex < entries.length - 1 ? entries[currentIndex + 1] : null;
+
+  const prevHtml = prevEntry
+    ? `<a href="detail.html?id=${encodeURIComponent(prevEntry.id)}" class="prev-next-card">
+         <span class="prev-next-label">← 上一条</span>
+         <span class="prev-next-title">${escapeHtml(prevEntry.title)}</span>
+       </a>`
+    : `<div class="prev-next-card disabled">
+         <span class="prev-next-label">← 上一条</span>
+         <span class="prev-next-empty">没有更多了</span>
+       </div>`;
+
+  const nextHtml = nextEntry
+    ? `<a href="detail.html?id=${encodeURIComponent(nextEntry.id)}" class="prev-next-card next">
+         <span class="prev-next-label">下一条 →</span>
+         <span class="prev-next-title">${escapeHtml(nextEntry.title)}</span>
+       </a>`
+    : `<div class="prev-next-card disabled next">
+         <span class="prev-next-label">下一条 →</span>
+         <span class="prev-next-empty">没有更多了</span>
+       </div>`;
+
+  navEl.innerHTML = `${prevHtml}${nextHtml}`;
+}
+
+async function loadDetail() {
+  const params = new URLSearchParams(window.location.search);
+  const id = params.get('id');
+  const container = document.getElementById('detailContent');
+  const titleEl = document.getElementById('pageTitle');
+  const navEl = document.getElementById('prevNextNav');
+
+  if (!id) {
+    container.innerHTML = '<div class="no-results">未指定内容 ID</div>';
+    if (navEl) navEl.innerHTML = '';
+    return;
+  }
+
+  try {
+    const res = await fetch('data.csv');
+    const text = await res.text();
+    const entries = parseCSV(text);
+    const currentIndex = entries.findIndex(e => e.id === id);
+    const entry = currentIndex !== -1 ? entries[currentIndex] : null;
+
+    if (!entry) {
+      container.innerHTML = '<div class="no-results">未找到该条目</div>';
+      titleEl.textContent = '未找到';
+      if (navEl) navEl.innerHTML = '';
+      return;
+    }
+
+    titleEl.textContent = entry.title;
+    document.title = entry.title + ' · 娱乐圈吃🍉🍉';
+
+    container.innerHTML = `
+      <div class="meta">
+        <span>${escapeHtml(entry.person)}</span>
+        <span>·</span>
+        <span>${entry.date}</span>
+        <span>·</span>
+        <span>${escapeHtml(entry.category)}</span>
+      </div>
+      <div class="summary">${escapeHtml(entry.summary)}</div>
+      <div class="content">${escapeHtml(entry.content)}</div>
+      <div class="meta" style="margin-top:1.5rem;">
+        ${(entry.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')}
+      </div>
+      <div class="sources">
+        <strong>来源：</strong>${(entry.sources || []).map(s => escapeHtml(s)).join(' · ')}
+      </div>
+    `;
+
+    renderPrevNext(entries, currentIndex);
+  } catch (e) {
+    container.innerHTML = '<div class="no-results">数据加载失败</div>';
+    if (navEl) navEl.innerHTML = '';
+  }
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+loadDetail();
+```[cite: 4]
+
+---
+
+### 3. `styles.css` 补充样式（加在末尾即可，让“上一条 / 下一条”卡片排版整齐）
+
+```css
+.prev-next-nav {
+  margin-top: 1.5rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.prev-next-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: var(--text);
+  transition: border-color 0.2s, transform 0.2s;
+}
+
+.prev-next-card:hover:not(.disabled) {
+  border-color: var(--accent);
+}
+
+.prev-next-card.next {
+  text-align: right;
+}
+
+.prev-next-card.disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.prev-next-label {
+  font-size: 0.85rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.prev-next-title {
+  font-size: 0.95rem;
+  color: var(--text);
+  line-height: 1.4;
+}
+
+.prev-next-empty {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+@media (max-width: 600px) {
+  .prev-next-nav {
+    grid-template-columns: 1fr;
+  }
+  .prev-next-card.next {
+    text-align: left;
+  }
+}
+```[cite: 5]
+
+> **注意**：`entries` 的顺序就是你 `data.csv` 里的行顺序。由于你前面已经把 `data.csv` 排成了**最新在最前（ID 232 -> ID 1）**，在列表里往下翻是更早的帖子，在详情页点“下一条 →”就会按 `data.csv` 的顺序跳到下一行帖子；如果到了第一行或最后一行，才会显示“没有更多了”。
