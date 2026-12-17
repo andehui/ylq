@@ -54,11 +54,34 @@ function parseCSV(text) {
   return result;
 }
 
+function setNavLink(el, targetEntry, fallbackLabel) {
+  if (!el) return;
+  const titleSpan = el.querySelector('.nav-title');
+
+  if (!targetEntry) {
+    el.classList.add('disabled');
+    el.setAttribute('href', 'javascript:void(0)');
+    if (titleSpan) titleSpan.textContent = '没有更多了';
+    return;
+  }
+
+  el.classList.remove('disabled');
+  el.setAttribute('href', `detail.html?id=${encodeURIComponent(targetEntry.id)}`);
+  if (titleSpan) {
+    titleSpan.textContent = targetEntry.title || fallbackLabel;
+  }
+}
+
 async function loadDetail() {
   const params = new URLSearchParams(window.location.search);
   const id = params.get('id');
   const container = document.getElementById('detailContent');
   const titleEl = document.getElementById('pageTitle');
+  const prevEl = document.getElementById('prevPost');
+  const nextEl = document.getElementById('nextPost');
+
+  setNavLink(prevEl, null);
+  setNavLink(nextEl, null);
 
   if (!id) {
     container.innerHTML = '<div class="no-results">未指定内容 ID</div>';
@@ -69,13 +92,20 @@ async function loadDetail() {
     const res = await fetch('data.csv');
     const text = await res.text();
     const entries = parseCSV(text);
-    const entry = entries.find(e => e.id === id);
+    const currentIndex = entries.findIndex(e => String(e.id) === String(id));
 
-    if (!entry) {
+    if (currentIndex === -1) {
       container.innerHTML = '<div class="no-results">未找到该条目</div>';
       titleEl.textContent = '未找到';
       return;
     }
+
+    const entry = entries[currentIndex];
+    const prevEntry = currentIndex > 0 ? entries[currentIndex - 1] : null;
+    const nextEntry = currentIndex < entries.length - 1 ? entries[currentIndex + 1] : null;
+
+    setNavLink(prevEl, prevEntry, '上一条内容');
+    setNavLink(nextEl, nextEntry, '下一条内容');
 
     titleEl.textContent = entry.title;
     document.title = entry.title + ' · 娱乐圈吃🍉🍉';
