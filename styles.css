@@ -299,6 +299,58 @@ footer {
   color: var(--accent);
 }
 
+/* 详情页上一条 / 下一条导航 */
+.post-pagination {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.post-nav-link {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  background: var(--card);
+  transition: border-color 0.2s, transform 0.2s;
+  min-width: 0;
+}
+
+.post-nav-link:hover:not(.disabled) {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.post-nav-link.next-post {
+  text-align: right;
+  align-items: flex-end;
+}
+
+.post-nav-link .nav-label {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+}
+
+.post-nav-link .nav-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.post-nav-link.disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
 .bottom-nav {
   margin-top: 1.5rem;
   text-align: center;
@@ -344,4 +396,6 @@ footer {
   h1 { font-size: 1.6rem; }
   .search-bar { flex-direction: column; }
   input { min-width: auto; }
+  .post-pagination { flex-direction: column; gap: 0.75rem; }
+  .post-nav-link.next-post { text-align: left; align-items: flex-start; }
 }
