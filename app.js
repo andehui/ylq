@@ -117,7 +117,6 @@ function renderEntries(entries) {
         </div>
         <div class="meta">
           <span>${escapeHtml(entry.person)}</span>
-          ${entry.date ? `<span>·</span><span>${escapeHtml(entry.date)}</span>` : ''}
           ${updatedText ? `<span>·</span><span>${updatedText}</span>` : ''}
         </div>
         <div class="summary">
