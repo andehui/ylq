@@ -59,6 +59,17 @@ function parseCSV(text) {
   return result;
 }
 
+function getUpdatedText(entry) {
+  const rawUpdated = (
+    entry.updated ||
+    entry.update ||
+    entry.updated_at ||
+    entry.date ||
+    ''
+  ).trim();
+  return rawUpdated ? `更新 ${escapeHtml(rawUpdated)}` : '';
+}
+
 async function loadData() {
   try {
     const res = await fetch('data.csv');
@@ -96,8 +107,9 @@ function renderEntries(entries) {
 
   container.innerHTML = entries.map(entry => {
     const detailUrl = `detail.html?id=${encodeURIComponent(entry.id)}`;
+    const updatedText = getUpdatedText(entry);
     return `
-      <article class="entry" data-id="${entry.id}">
+      <article class="entry" data-id="${escapeHtml(entry.id)}">
         <div class="entry-header">
           <h2 class="entry-title">
             <a href="${detailUrl}">${escapeHtml(entry.title)}</a>
@@ -105,10 +117,8 @@ function renderEntries(entries) {
         </div>
         <div class="meta">
           <span>${escapeHtml(entry.person)}</span>
-          <span>·</span>
-          <span>${entry.date}</span>
-          <span>·</span>
-          <span>更新 ${entry.updated}</span>
+          ${entry.date ? `<span>·</span><span>${escapeHtml(entry.date)}</span>` : ''}
+          ${updatedText ? `<span>·</span><span>${updatedText}</span>` : ''}
         </div>
         <div class="summary">
           <a href="${detailUrl}" class="summary-link">
@@ -176,7 +186,7 @@ function renderPagination(totalPages) {
 
 function escapeHtml(str) {
   if (!str) return '';
-  return str
+  return String(str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
