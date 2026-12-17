@@ -54,6 +54,17 @@ function parseCSV(text) {
   return result;
 }
 
+function getUpdatedText(entry) {
+  const rawUpdated = (
+    entry.updated ||
+    entry.update ||
+    entry.updated_at ||
+    entry.date ||
+    ''
+  ).trim();
+  return rawUpdated ? `更新 ${escapeHtml(rawUpdated)}` : '';
+}
+
 function setNavLink(el, targetEntry, fallbackLabel) {
   if (!el) return;
   const titleSpan = el.querySelector('.nav-title');
@@ -107,18 +118,20 @@ async function loadDetail() {
     setNavLink(prevEl, prevEntry, '上一条内容');
     setNavLink(nextEl, nextEntry, '下一条内容');
 
-    titleEl.textContent = entry.title;
-    document.title = entry.title + ' · 娱乐圈吃🍉🍉';
+    titleEl.textContent = entry.title || '无标题';
+    document.title = (entry.title || '详情') + ' · 娱乐圈吃🍉🍉';
+
+    const updatedHtml = getUpdatedText(entry);
+    const dateHtml = entry.date ? `<span>·</span><span>${escapeHtml(entry.date)}</span>` : '';
+    const updatedSeparator = updatedHtml ? `<span>·</span><span>${updatedHtml}</span>` : '';
+    const categoryHtml = entry.category ? `<span>·</span><span>${escapeHtml(entry.category)}</span>` : '';
 
     container.innerHTML = `
       <div class="meta">
-        <span>${escapeHtml(entry.person)}</span>
-        <span>·</span>
-        <span>${entry.date}</span>
-        <span>·</span>
-        <span>更新 ${entry.updated}</span>
-        <span>·</span>
-        <span>${escapeHtml(entry.category)}</span>
+        <span>${escapeHtml(entry.person || '未知人物')}</span>
+        ${dateHtml}
+        ${updatedSeparator}
+        ${categoryHtml}
       </div>
       <div class="summary">${escapeHtml(entry.summary)}</div>
       <div class="content">${escapeHtml(entry.content)}</div>
@@ -136,7 +149,7 @@ async function loadDetail() {
 
 function escapeHtml(str) {
   if (!str) return '';
-  return str
+  return String(str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
