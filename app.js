@@ -3,6 +3,12 @@ let filteredEntries = [];
 let currentPage = 1;
 const PAGE_SIZE = 20;
 
+const STORAGE_SEEN_IDS_KEY = 'ylq_seen_entry_ids_v1';
+const STORAGE_LAST_TOP_SIGNATURE_KEY = 'ylq_last_top_signature_v1';
+
+let latestEntryIdsSet = new Set();
+let showingOnlyNewPosts = false;
+
 function parseCSV(text) {
   const cleanText = text.replace(/^\uFEFF/, '');
   const records = [];
@@ -52,6 +58,7 @@ function parseCSV(text) {
     headers.forEach((h, idx) => {
       obj[h] = (r[idx] || '').trim();
     });
+    obj._rowIndex = i; // 记录 CSV 原始行号，用于同日或无日期时让后新增的数据排在更前
     obj.sources = obj.sources ? obj.sources.split('|').map(s => s.trim()).filter(Boolean) : [];
     obj.tags = obj.tags ? obj.tags.split('|').map(s => s.trim()).filter(Boolean) : [];
     result.push(obj);
@@ -59,23 +66,176 @@ function parseCSV(text) {
   return result;
 }
 
-function getUpdatedText(entry) {
-  const rawUpdated = (
+function getRawDateValue(entry) {
+  return (
     entry.updated ||
     entry.update ||
     entry.updated_at ||
     entry.date ||
     ''
   ).trim();
+}
+
+function getUpdatedText(entry) {
+  const rawUpdated = getRawDateValue(entry);
   return rawUpdated ? `更新 ${escapeHtml(rawUpdated)}` : '';
+}
+
+function parseEntryTimestamp(entry) {
+  const raw = getRawDateValue(entry);
+  if (!raw) return null;
+  // 兼容 YYYY-MM-DD、YYYY/MM/DD 或带时间的格式
+  const normalized = raw.replace(/\//g, '-');
+  const ts = Date.parse(normalized);
+  return Number.isNaN(ts) ? null : ts;
+}
+
+/**
+ * 将最新新增或最新更新的帖子排在最顶端
+ */
+function sortEntriesNewestFirst(entries) {
+  return [...entries].sort((a, b) => {
+    const tsA = parseEntryTimestamp(a);
+    const tsB = parseEntryTimestamp(b);
+
+    if (tsA !== null && tsB !== null && tsA !== tsB) {
+      return tsB - tsA;
+    }
+    if (tsA !== null && tsB === null) {
+      return -1;
+    }
+    if (tsA === null && tsB !== null) {
+      return 1;
+    }
+    // 同一天或都没有有效日期时，CSV 靠后新增的行（_rowIndex 更大）视为更新，排在更前面
+    return (b._rowIndex || 0) - (a._rowIndex || 0);
+  });
+}
+
+function getEntryUniqueKey(entry) {
+  const idPart = String(entry.id || '').trim();
+  const datePart = getRawDateValue(entry);
+  return idPart ? `${idPart}__${datePart}` : `row_${entry._rowIndex}__${datePart}`;
+}
+
+function getSeenKeys() {
+  try {
+    const raw = localStorage.getItem(STORAGE_SEEN_IDS_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(arr) ? arr : []);
+  } catch (e) {
+    return new Set();
+  }
+}
+
+function saveSeenKeys(entries) {
+  try {
+    const keys = entries.map(getEntryUniqueKey);
+    localStorage.setItem(STORAGE_SEEN_IDS_KEY, JSON.stringify(keys));
+    if (entries.length > 0) {
+      localStorage.setItem(STORAGE_LAST_TOP_SIGNATURE_KEY, getEntryUniqueKey(entries[0]));
+    }
+  } catch (e) {}
+}
+
+function detectAndRenderNewPostsBanner() {
+  const banner = document.getElementById('newPostsBanner');
+  if (!banner) return;
+
+  if (!allEntries.length) {
+    banner.style.display = 'none';
+    return;
+  }
+
+  const seenKeys = getSeenKeys();
+
+  // 首次访问时先记录当前基线，避免第一次进站全部显示为“新”
+  if (seenKeys.size === 0) {
+    saveSeenKeys(allEntries);
+    banner.style.display = 'none';
+    return;
+  }
+
+  const newItems = allEntries.filter(entry => !seenKeys.has(getEntryUniqueKey(entry)));
+  latestEntryIdsSet = new Set(newItems.map(item => getEntryUniqueKey(item)));
+
+  if (showingOnlyNewPosts) {
+    renderNewPostsBannerState(newItems.length, true);
+    return;
+  }
+
+  if (newItems.length > 0) {
+    renderNewPostsBannerState(newItems.length, false);
+  } else {
+    banner.style.display = 'none';
+  }
+}
+
+function renderNewPostsBannerState(count, isFilteredToNew) {
+  const banner = document.getElementById('newPostsBanner');
+  if (!banner) return;
+
+  banner.style.display = 'flex';
+  if (isFilteredToNew) {
+    banner.classList.add('active-filter');
+    banner.innerHTML = `
+      <span class="new-posts-text">正在查看最新更新的帖子 · 点击返回全部时间线</span>
+      <span class="new-posts-action">显示全部</span>
+    `;
+  } else {
+    banner.classList.remove('active-filter');
+    banner.innerHTML = `
+      <span class="new-posts-dot"></span>
+      <span class="new-posts-text">有 <strong>${count}</strong> 条最新帖子已更新</span>
+      <span class="new-posts-action">显示更多新帖子</span>
+    `;
+  }
+}
+
+function handleNewPostsBannerClick() {
+  const seenKeys = getSeenKeys();
+  const newItems = allEntries.filter(entry => !seenKeys.has(getEntryUniqueKey(entry)));
+
+  if (!showingOnlyNewPosts) {
+    showingOnlyNewPosts = true;
+    document.getElementById('searchInput').value = '';
+    document.getElementById('categoryFilter').value = '';
+
+    filteredEntries = newItems.length > 0 ? [...newItems] : [...allEntries];
+    currentPage = 1;
+    saveSeenKeys(allEntries);
+    renderNewPostsBannerState(newItems.length, true);
+    renderCurrentPage();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else {
+    showingOnlyNewPosts = false;
+    latestEntryIdsSet.clear();
+    filteredEntries = [...allEntries];
+    currentPage = 1;
+    bannerHideOrReset();
+    renderCurrentPage();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+}
+
+function bannerHideOrReset() {
+  const banner = document.getElementById('newPostsBanner');
+  if (banner) {
+    banner.classList.remove('active-filter');
+    banner.style.display = 'none';
+  }
 }
 
 async function loadData() {
   try {
-    const res = await fetch('data.csv');
+    const res = await fetch('data.csv', { cache: 'no-store' });
     const text = await res.text();
-    allEntries = parseCSV(text);
+    const parsed = parseCSV(text);
+    allEntries = sortEntriesNewestFirst(parsed);
     filteredEntries = [...allEntries];
+
+    detectAndRenderNewPostsBanner();
+
     const params = new URLSearchParams(window.location.search);
     const pageParam = parseInt(params.get('page'), 10);
     currentPage = (!isNaN(pageParam) && pageParam > 0) ? pageParam : 1;
@@ -108,10 +268,12 @@ function renderEntries(entries) {
   container.innerHTML = entries.map(entry => {
     const detailUrl = `detail.html?id=${encodeURIComponent(entry.id)}`;
     const updatedText = getUpdatedText(entry);
+    const isFresh = latestEntryIdsSet.has(getEntryUniqueKey(entry));
     return `
-      <article class="entry" data-id="${escapeHtml(entry.id)}">
+      <article class="entry ${isFresh ? 'entry-new' : ''}" data-id="${escapeHtml(entry.id)}">
         <div class="entry-header">
           <h2 class="entry-title">
+            ${isFresh ? '<span class="new-badge">最新</span>' : ''}
             <a href="${detailUrl}">${escapeHtml(entry.title)}</a>
           </h2>
         </div>
@@ -193,10 +355,11 @@ function escapeHtml(str) {
 }
 
 function filterEntries() {
+  showingOnlyNewPosts = false;
   const query = document.getElementById('searchInput').value.toLowerCase().trim();
   const category = document.getElementById('categoryFilter').value;
 
-  filteredEntries = allEntries.filter(entry => {
+  const matched = allEntries.filter(entry => {
     const matchesQuery = !query ||
       (entry.title || '').toLowerCase().includes(query) ||
       (entry.person || '').toLowerCase().includes(query) ||
@@ -209,12 +372,23 @@ function filterEntries() {
     return matchesQuery && matchesCategory;
   });
 
-  filteredEntries.sort((a, b) => new Date(b.date) - new Date(a.date));
+  filteredEntries = sortEntriesNewestFirst(matched);
   currentPage = 1;
   const url = new URL(window.location);
   url.searchParams.delete('page');
   window.history.replaceState({}, '', url);
   renderCurrentPage();
+}
+
+const newPostsBannerEl = document.getElementById('newPostsBanner');
+if (newPostsBannerEl) {
+  newPostsBannerEl.addEventListener('click', handleNewPostsBannerClick);
+  newPostsBannerEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleNewPostsBannerClick();
+    }
+  });
 }
 
 document.getElementById('searchInput').addEventListener('input', filterEntries);
