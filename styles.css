@@ -95,6 +95,62 @@ main {
   padding: 2rem 1rem 4rem;
 }
 
+/* 类似 X 的“显示更多新帖子”提示条 */
+.new-posts-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  background: #1b222c;
+  border: 1px solid rgba(29, 155, 240, 0.45);
+  color: #e8e8e8;
+  padding: 0.8rem 1.1rem;
+  border-radius: 10px;
+  margin-bottom: 1.25rem;
+  cursor: pointer;
+  font-size: 0.95rem;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+  user-select: none;
+}
+
+.new-posts-banner:hover {
+  background: #212b38;
+  border-color: #1d9bf0;
+  transform: translateY(-1px);
+}
+
+.new-posts-banner.active-filter {
+  background: #241c1c;
+  border-color: rgba(255, 107, 107, 0.5);
+}
+
+.new-posts-banner.active-filter:hover {
+  background: #2e2222;
+  border-color: var(--accent);
+}
+
+.new-posts-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #1d9bf0;
+  flex-shrink: 0;
+}
+
+.new-posts-text strong {
+  color: #4db5ff;
+}
+
+.new-posts-action {
+  margin-left: 0.25rem;
+  color: #4db5ff;
+  font-weight: 600;
+}
+
+.new-posts-banner.active-filter .new-posts-action {
+  color: var(--accent);
+}
+
 .entries {
   display: flex;
   flex-direction: column;
@@ -111,6 +167,23 @@ main {
 
 .entry:hover {
   border-color: #444;
+}
+
+.entry-new {
+  border-color: rgba(29, 155, 240, 0.45);
+}
+
+.new-badge {
+  display: inline-block;
+  background: rgba(29, 155, 240, 0.18);
+  color: #4db5ff;
+  border: 1px solid rgba(29, 155, 240, 0.4);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.1rem 0.45rem;
+  border-radius: 6px;
+  margin-right: 0.45rem;
+  vertical-align: middle;
 }
 
 .entry-header {
