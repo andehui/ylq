@@ -490,3 +490,39 @@ footer {
   }
 }
 ```[cite: 14]
+
+/* ========== 下拉刷新提示条 ========== */
+.pull-refresh {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 50px;
+  background: rgba(15, 15, 15, 0.95);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--muted);
+  font-size: 0.9rem;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-100%);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.pull-refresh.visible {
+  pointer-events: none;
+}
+
+.pull-icon {
+  font-size: 1.1rem;
+  transition: transform 0.2s ease;
+}
+
+.pull-refresh.visible .pull-icon {
+  transform: rotate(180deg);
+}
