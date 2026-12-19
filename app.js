@@ -58,7 +58,7 @@ function parseCSV(text) {
     headers.forEach((h, idx) => {
       obj[h] = (r[idx] || '').trim();
     });
-    obj._rowIndex = i; // 记录 CSV 原始行号，用于同日或无日期时让后新增的数据排在更前
+    obj._rowIndex = i;
     obj.sources = obj.sources ? obj.sources.split('|').map(s => s.trim()).filter(Boolean) : [];
     obj.tags = obj.tags ? obj.tags.split('|').map(s => s.trim()).filter(Boolean) : [];
     result.push(obj);
@@ -84,15 +84,11 @@ function getUpdatedText(entry) {
 function parseEntryTimestamp(entry) {
   const raw = getRawDateValue(entry);
   if (!raw) return null;
-  // 兼容 YYYY-MM-DD、YYYY/MM/DD 或带时间的格式
   const normalized = raw.replace(/\//g, '-');
   const ts = Date.parse(normalized);
   return Number.isNaN(ts) ? null : ts;
 }
 
-/**
- * Fisher-Yates 洗牌算法，每次调用都会产生新的随机顺序
- */
 function shuffleArray(array) {
   const arr = [...array];
   for (let i = arr.length - 1; i > 0; i--) {
@@ -102,9 +98,6 @@ function shuffleArray(array) {
   return arr;
 }
 
-/**
- * 将最新新增或最新更新的帖子排在最顶端（已不再用于主列表排序，保留备用）
- */
 function sortEntriesNewestFirst(entries) {
   return [...entries].sort((a, b) => {
     const tsA = parseEntryTimestamp(a);
@@ -119,7 +112,6 @@ function sortEntriesNewestFirst(entries) {
     if (tsA === null && tsB !== null) {
       return 1;
     }
-    // 同一天或都没有有效日期时，CSV 靠后新增的行（_rowIndex 更大）视为更新，排在更前面
     return (b._rowIndex || 0) - (a._rowIndex || 0);
   });
 }
@@ -161,7 +153,6 @@ function detectAndRenderNewPostsBanner() {
 
   const seenKeys = getSeenKeys();
 
-  // 首次访问时先记录当前基线，避免第一次进站全部显示为“新”
   if (seenKeys.size === 0) {
     saveSeenKeys(allEntries);
     banner.style.display = 'none';
@@ -243,7 +234,6 @@ async function loadData() {
     const res = await fetch('data.csv', { cache: 'no-store' });
     const text = await res.text();
     const parsed = parseCSV(text);
-    // 每次刷新都随机打乱顺序
     allEntries = shuffleArray(parsed);
     filteredEntries = [...allEntries];
 
@@ -385,13 +375,81 @@ function filterEntries() {
     return matchesQuery && matchesCategory;
   });
 
-  // 保持当前已打乱的顺序（不再按时间重新排序）
   filteredEntries = matched;
   currentPage = 1;
   const url = new URL(window.location);
   url.searchParams.delete('page');
   window.history.replaceState({}, '', url);
   renderCurrentPage();
+}
+
+// ========== 下拉刷新顺序（类似推特） ==========
+function initPullToRefresh() {
+  const indicator = document.getElementById('pullRefreshIndicator');
+  if (!indicator) return;
+
+  let startY = 0;
+  let isPulling = false;
+  let pullDistance = 0;
+  const threshold = 80;
+
+  document.addEventListener('touchstart', (e) => {
+    if (window.scrollY <= 5) {
+      startY = e.touches[0].clientY;
+      isPulling = true;
+    } else {
+      isPulling = false;
+    }
+  }, { passive: true });
+
+  document.addEventListener('touchmove', (e) => {
+    if (!isPulling) return;
+    const currentY = e.touches[0].clientY;
+    pullDistance = Math.max(0, currentY - startY);
+
+    if (pullDistance > 0 && window.scrollY <= 5) {
+      e.preventDefault();
+      const progress = Math.min(pullDistance / threshold, 1);
+      indicator.style.transform = `translateY(${Math.min(pullDistance * 0.45, 70)}px)`;
+      indicator.style.opacity = progress;
+      indicator.classList.add('visible');
+
+      const textEl = indicator.querySelector('.pull-text');
+      if (textEl) {
+        textEl.textContent = pullDistance > threshold ? '松手刷新顺序' : '下拉刷新顺序';
+      }
+    }
+  }, { passive: false });
+
+  document.addEventListener('touchend', () => {
+    if (!isPulling) return;
+    isPulling = false;
+
+    if (pullDistance > threshold) {
+      const textEl = indicator.querySelector('.pull-text');
+      if (textEl) textEl.textContent = '正在刷新...';
+
+      setTimeout(() => {
+        // 重新随机打乱顺序
+        allEntries = shuffleArray(allEntries);
+        filteredEntries = [...allEntries];
+        currentPage = 1;
+        showingOnlyNewPosts = false;
+        bannerHideOrReset();
+        renderCurrentPage();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+
+        indicator.classList.remove('visible');
+        indicator.style.transform = '';
+        indicator.style.opacity = '0';
+      }, 350);
+    } else {
+      indicator.classList.remove('visible');
+      indicator.style.transform = '';
+      indicator.style.opacity = '0';
+    }
+    pullDistance = 0;
+  });
 }
 
 const newPostsBannerEl = document.getElementById('newPostsBanner');
@@ -409,3 +467,4 @@ document.getElementById('searchInput').addEventListener('input', filterEntries);
 document.getElementById('categoryFilter').addEventListener('change', filterEntries);
 
 loadData();
+initPullToRefresh();
