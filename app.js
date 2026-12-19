@@ -91,7 +91,19 @@ function parseEntryTimestamp(entry) {
 }
 
 /**
- * 将最新新增或最新更新的帖子排在最顶端
+ * Fisher-Yates 洗牌算法，每次调用都会产生新的随机顺序
+ */
+function shuffleArray(array) {
+  const arr = [...array];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+/**
+ * 将最新新增或最新更新的帖子排在最顶端（已不再用于主列表排序，保留备用）
  */
 function sortEntriesNewestFirst(entries) {
   return [...entries].sort((a, b) => {
@@ -231,7 +243,8 @@ async function loadData() {
     const res = await fetch('data.csv', { cache: 'no-store' });
     const text = await res.text();
     const parsed = parseCSV(text);
-    allEntries = sortEntriesNewestFirst(parsed);
+    // 每次刷新都随机打乱顺序
+    allEntries = shuffleArray(parsed);
     filteredEntries = [...allEntries];
 
     detectAndRenderNewPostsBanner();
@@ -348,10 +361,10 @@ function renderPagination(totalPages) {
 function escapeHtml(str) {
   if (!str) return '';
   return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/&/g, '&')
+    .replace(/</g, '<')
+    .replace(/>/g, '>')
+    .replace(/"/g, '"');
 }
 
 function filterEntries() {
@@ -372,7 +385,8 @@ function filterEntries() {
     return matchesQuery && matchesCategory;
   });
 
-  filteredEntries = sortEntriesNewestFirst(matched);
+  // 保持当前已打乱的顺序（不再按时间重新排序）
+  filteredEntries = matched;
   currentPage = 1;
   const url = new URL(window.location);
   url.searchParams.delete('page');
