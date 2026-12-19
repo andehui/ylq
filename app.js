@@ -5,6 +5,7 @@ const PAGE_SIZE = 20;
 
 const STORAGE_SEEN_IDS_KEY = 'ylq_seen_entry_ids_v1';
 const STORAGE_LAST_TOP_SIGNATURE_KEY = 'ylq_last_top_signature_v1';
+const STORAGE_CSV_KEY = 'ylq_data_csv_v1'; // 新增：缓存 CSV 原文
 
 let latestEntryIdsSet = new Set();
 let showingOnlyNewPosts = false;
@@ -233,6 +234,14 @@ async function loadData() {
   try {
     const res = await fetch('data.csv', { cache: 'no-store' });
     const text = await res.text();
+    
+    // 缓存到 sessionStorage，供详情页秒开使用
+    try {
+      sessionStorage.setItem(STORAGE_CSV_KEY, text);
+    } catch (e) {
+      // 存储空间不足时忽略
+    }
+
     const parsed = parseCSV(text);
     allEntries = shuffleArray(parsed);
     filteredEntries = [...allEntries];
@@ -318,8 +327,8 @@ function renderPagination(totalPages) {
     ) {
       buttonsHtml += `<button class="page-btn ${p === currentPage ? 'active' : ''}" data-page="${p}">${p}</button>`;
     } else if (
-      (p === currentPage - 3 && p > 1) ||
-      (p === currentPage + 3 && p < totalPages)
+      (p === currentPage - 3 && currentPage > 4) ||
+      (p === currentPage + 3 && currentPage < totalPages - 3)
     ) {
       buttonsHtml += `<span class="page-ellipsis">...</span>`;
     }
@@ -328,33 +337,27 @@ function renderPagination(totalPages) {
   buttonsHtml += `<button class="page-btn" ${currentPage === totalPages ? 'disabled' : ''} data-page="${currentPage + 1}">下一页</button>`;
 
   paginationEl.innerHTML = `
-    <div class="pagination-controls">${buttonsHtml}</div>
-    <div class="page-info">第 ${currentPage} / ${totalPages} 页 · 每页 ${PAGE_SIZE} 条 · 共 ${filteredEntries.length} 条</div>
+    <div class="page-info">第 ${currentPage} / ${totalPages} 页 · 共 ${filteredEntries.length} 条</div>
+    <div class="page-buttons">${buttonsHtml}</div>
   `;
 
-  paginationEl.querySelectorAll('.page-btn').forEach(btn => {
+  paginationEl.querySelectorAll('.page-btn[data-page]').forEach(btn => {
     btn.addEventListener('click', () => {
-      if (btn.disabled) return;
-      const targetPage = parseInt(btn.getAttribute('data-page'), 10);
-      if (!isNaN(targetPage) && targetPage !== currentPage) {
-        currentPage = targetPage;
+      const page = parseInt(btn.dataset.page, 10);
+      if (page && page !== currentPage) {
+        currentPage = page;
         const url = new URL(window.location);
-        url.searchParams.set('page', currentPage);
-        window.history.replaceState({}, '', url);
+        if (page > 1) {
+          url.searchParams.set('page', page);
+        } else {
+          url.searchParams.delete('page');
+        }
+        window.history.pushState({}, '', url);
         renderCurrentPage();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     });
   });
-}
-
-function escapeHtml(str) {
-  if (!str) return '';
-  return String(str)
-    .replace(/&/g, '&')
-    .replace(/</g, '<')
-    .replace(/>/g, '>')
-    .replace(/"/g, '"');
 }
 
 function filterEntries() {
@@ -383,7 +386,15 @@ function filterEntries() {
   renderCurrentPage();
 }
 
-// ========== 下拉刷新顺序（类似推特） ==========
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function initPullToRefresh() {
   const indicator = document.getElementById('pullRefreshIndicator');
   if (!indicator) return;
@@ -430,7 +441,6 @@ function initPullToRefresh() {
       if (textEl) textEl.textContent = '正在刷新...';
 
       setTimeout(() => {
-        // 重新随机打乱顺序
         allEntries = shuffleArray(allEntries);
         filteredEntries = [...allEntries];
         currentPage = 1;
