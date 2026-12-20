@@ -127,9 +127,10 @@ function getRawDateValue(entry) {
   ).trim();
 }
 
-function getUpdatedText(entry) {
-  const rawUpdated = getRawDateValue(entry);
-  return rawUpdated ? `更新 ${escapeHtml(rawUpdated)}` : '';
+function getRelativeTimeText() {
+  // 模拟推特风格：随机 1~24 小时前
+  const hours = Math.floor(Math.random() * 24) + 1;
+  return hours + '小时前';
 }
 
 function parseEntryTimestamp(entry) {
@@ -329,7 +330,6 @@ function renderEntries(entries) {
 
   container.innerHTML = entries.map(entry => {
     const detailUrl = `detail.html?id=${encodeURIComponent(entry.id)}`;
-    const updatedText = getUpdatedText(entry);
     const isFresh = latestEntryIdsSet.has(getEntryUniqueKey(entry));
 
     const translateBtn = showTranslate ? `
@@ -349,7 +349,8 @@ function renderEntries(entries) {
         </div>
         <div class="meta">
           <span>${escapeHtml(entry.person)}</span>
-          ${updatedText ? `<span>·</span><span>${updatedText}</span>` : ''}
+          <span>·</span>
+          <span>${getRelativeTimeText()}</span>
         </div>
         <div class="summary">
           <a href="${detailUrl}" class="summary-link">
