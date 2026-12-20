@@ -255,7 +255,7 @@ async function loadData(isRefresh = false) {
     else setTimeout(doPrefetch, 200);
 
     const sentinel = document.getElementById('loadMoreSentinel');
-    if (sentinel) sentinel.innerHTML = `<div class="page-info">已浏览 ${getShownIds().size} / ${allEntries.length} 条 · 下拉换一批新瓜</div>`;
+    if (sentinel) sentinel.innerHTML = `<div class="page-info">已浏览 ${getShownIds().size} / ${allEntries.length} 条</div>`;
     return;
   }
 
@@ -290,7 +290,7 @@ async function loadData(isRefresh = false) {
   else setTimeout(doPrefetch, 200);
 
   const sentinel = document.getElementById('loadMoreSentinel');
-  if (sentinel) sentinel.innerHTML = `<div class="page-info">已浏览 ${getShownIds().size} / ${allEntries.length} 条 · 下拉换一批新瓜</div>`;
+  if (sentinel) sentinel.innerHTML = `<div class="page-info">已浏览 ${getShownIds().size} / ${allEntries.length} 条</div>`;
 }
 
 async function handleTranslateClick(e) {
@@ -356,60 +356,61 @@ function showFloatingHint() {
   hint.innerHTML = '↓ 下拉可换一批新瓜';
   hint.style.cssText = `
     position: fixed;
-    top: 70px;
+    top: 80px;
     left: 50%;
     transform: translateX(-50%);
     background: rgba(255, 60, 60, 0.95);
     color: #fff;
-    padding: 10px 20px;
+    padding: 10px 22px;
     border-radius: 24px;
     font-size: 14px;
     font-weight: 600;
     z-index: 9999;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-    animation: floatHint 0.4s ease-out;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.35);
+    animation: floatHint 0.35s ease-out;
     pointer-events: none;
   `;
   document.body.appendChild(hint);
 
-  const style = document.createElement('style');
-  style.textContent = `
-    @keyframes floatHint {
-      from { opacity: 0; transform: translateX(-50%) translateY(-10px); }
-      to { opacity: 1; transform: translateX(-50%) translateY(0); }
-    }
-  `;
-  document.head.appendChild(style);
+  if (!document.getElementById('floatHintStyle')) {
+    const style = document.createElement('style');
+    style.id = 'floatHintStyle';
+    style.textContent = `
+      @keyframes floatHint {
+        from { opacity: 0; transform: translateX(-50%) translateY(-8px); }
+        to { opacity: 1; transform: translateX(-50%) translateY(0); }
+      }
+    `;
+    document.head.appendChild(style);
+  }
 }
 
 function hideFloatingHint() {
   const hint = document.getElementById('floatingPullHint');
   if (hint) {
-    hint.style.transition = 'opacity 0.2s';
+    hint.style.transition = 'opacity 0.18s';
     hint.style.opacity = '0';
-    setTimeout(() => hint.remove(), 200);
+    setTimeout(() => hint.remove(), 180);
   }
   markPullHintSeen();
 }
 
 function initPullToRefresh() {
-  if (hasSeenPullHint()) return;
-
   let startY = 0, isPulling = false, pullDistance = 0;
   let hintShown = false;
-  const threshold = 80;
+  const threshold = 90;
 
-  // 用户往下翻到一定距离后才显示提示
+  // 用户往下翻超过一定距离才显示一次悬浮提示
   window.addEventListener('scroll', () => {
     if (hintShown || hasSeenPullHint()) return;
-    if (window.scrollY > 400) {
+    if (window.scrollY > 500) {
       showFloatingHint();
       hintShown = true;
     }
   }, { passive: true });
 
   document.addEventListener('touchstart', (e) => {
-    if (window.scrollY <= 10) {
+    if (window.scrollY <= 15) {
       startY = e.touches[0].clientY;
       isPulling = true;
     } else {
@@ -420,8 +421,7 @@ function initPullToRefresh() {
   document.addEventListener('touchmove', (e) => {
     if (!isPulling) return;
     pullDistance = Math.max(0, e.touches[0].clientY - startY);
-    // 真正开始下拉时立刻隐藏提示
-    if (pullDistance > 20) {
+    if (pullDistance > 30) {
       hideFloatingHint();
     }
   }, { passive: true });
