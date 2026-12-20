@@ -7,6 +7,7 @@ const STORAGE_CSV_KEY = 'ylq_data_csv_v1';
 const STORAGE_DETAIL_CACHE = 'ylq_detail_cache';
 const STORAGE_LAST_BATCH = 'ylq_last_batch_v1';
 const STORAGE_READ_IDS = 'ylq_read_ids_v1';
+const STORAGE_PULL_HINT_SEEN = 'ylq_pull_hint_seen_v1';
 
 const translationCache = new Map();
 
@@ -164,6 +165,14 @@ function prefetchDetails(entries) {
   } catch (e) {}
 }
 
+function hasSeenPullHint() {
+  try { return localStorage.getItem(STORAGE_PULL_HINT_SEEN) === '1'; }
+  catch (e) { return false; }
+}
+function markPullHintSeen() {
+  try { localStorage.setItem(STORAGE_PULL_HINT_SEEN, '1'); } catch (e) {}
+}
+
 function renderEntries(entries) {
   const container = document.getElementById('entriesContainer');
   if (!entries.length) {
@@ -246,7 +255,7 @@ async function loadData(isRefresh = false) {
     else setTimeout(doPrefetch, 200);
 
     const sentinel = document.getElementById('loadMoreSentinel');
-    if (sentinel) sentinel.innerHTML = `<div class="page-info">已浏览 ${getShownIds().size} / ${allEntries.length} 条</div>`;
+    if (sentinel) sentinel.innerHTML = `<div class="page-info">已浏览 ${getShownIds().size} / ${allEntries.length} 条 · 下拉换一批新瓜</div>`;
     return;
   }
 
@@ -281,7 +290,7 @@ async function loadData(isRefresh = false) {
   else setTimeout(doPrefetch, 200);
 
   const sentinel = document.getElementById('loadMoreSentinel');
-  if (sentinel) sentinel.innerHTML = `<div class="page-info">已浏览 ${getShownIds().size} / ${allEntries.length} 条</div>`;
+  if (sentinel) sentinel.innerHTML = `<div class="page-info">已浏览 ${getShownIds().size} / ${allEntries.length} 条 · 下拉换一批新瓜</div>`;
 }
 
 async function handleTranslateClick(e) {
@@ -338,9 +347,66 @@ function escapeHtml(str) {
   return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+function showFloatingHint() {
+  if (hasSeenPullHint()) return;
+  if (document.getElementById('floatingPullHint')) return;
+
+  const hint = document.createElement('div');
+  hint.id = 'floatingPullHint';
+  hint.innerHTML = '↓ 下拉可换一批新瓜';
+  hint.style.cssText = `
+    position: fixed;
+    top: 70px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255, 60, 60, 0.95);
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: 24px;
+    font-size: 14px;
+    font-weight: 600;
+    z-index: 9999;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    animation: floatHint 0.4s ease-out;
+    pointer-events: none;
+  `;
+  document.body.appendChild(hint);
+
+  const style = document.createElement('style');
+  style.textContent = `
+    @keyframes floatHint {
+      from { opacity: 0; transform: translateX(-50%) translateY(-10px); }
+      to { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+function hideFloatingHint() {
+  const hint = document.getElementById('floatingPullHint');
+  if (hint) {
+    hint.style.transition = 'opacity 0.2s';
+    hint.style.opacity = '0';
+    setTimeout(() => hint.remove(), 200);
+  }
+  markPullHintSeen();
+}
+
 function initPullToRefresh() {
+  if (hasSeenPullHint()) return;
+
   let startY = 0, isPulling = false, pullDistance = 0;
+  let hintShown = false;
   const threshold = 80;
+
+  // 用户往下翻到一定距离后才显示提示
+  window.addEventListener('scroll', () => {
+    if (hintShown || hasSeenPullHint()) return;
+    if (window.scrollY > 400) {
+      showFloatingHint();
+      hintShown = true;
+    }
+  }, { passive: true });
 
   document.addEventListener('touchstart', (e) => {
     if (window.scrollY <= 10) {
@@ -354,12 +420,17 @@ function initPullToRefresh() {
   document.addEventListener('touchmove', (e) => {
     if (!isPulling) return;
     pullDistance = Math.max(0, e.touches[0].clientY - startY);
+    // 真正开始下拉时立刻隐藏提示
+    if (pullDistance > 20) {
+      hideFloatingHint();
+    }
   }, { passive: true });
 
   document.addEventListener('touchend', async () => {
     if (!isPulling) return;
     isPulling = false;
     if (pullDistance > threshold) {
+      hideFloatingHint();
       await loadData(true);
     }
     pullDistance = 0;
