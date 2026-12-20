@@ -250,13 +250,11 @@ async function loadData(forceNew = false) {
     try { allParsed = parseCSV(cachedText); } catch (e) {}
   }
 
-  // 有缓存时先用缓存秒开
   if (allParsed.length) {
     allEntries = allParsed;
     filteredEntries = [...allEntries];
 
     let batch = null;
-    // 只有从详情页返回时才恢复旧批次
     if (!forceNew && isBackForwardNavigation()) {
       batch = getLastBatch(allEntries);
     }
@@ -273,7 +271,6 @@ async function loadData(forceNew = false) {
     const sentinel = document.getElementById('loadMoreSentinel');
     if (sentinel) sentinel.innerHTML = `<div class="page-info">已浏览 ${getShownIds().size} / ${allEntries.length} 条</div>`;
 
-    // 如果是强制刷新，后台再拉一次最新数据
     if (forceNew) {
       try {
         const res = await fetch('data.csv', { cache: 'no-store' });
@@ -296,7 +293,6 @@ async function loadData(forceNew = false) {
     return;
   }
 
-  // 没有缓存时才请求
   try {
     const res = await fetch('data.csv', { cache: 'no-store' });
     if (res.ok) {
@@ -431,7 +427,41 @@ function hideFloatingHint() {
 function initPullToRefresh() {
   let startY = 0, isPulling = false, pullDistance = 0;
   let hintShown = false;
+  let hasTriggered = false;
   const threshold = 90;
+
+  // 创建下拉反馈指示器（圆形，像手指拉动）
+  let pullIndicator = document.getElementById('pullFeedback');
+  if (!pullIndicator) {
+    pullIndicator = document.createElement('div');
+    pullIndicator.id = 'pullFeedback';
+    pullIndicator.innerHTML = '<div class="pull-circle"></div>';
+    pullIndicator.style.cssText = `
+      position: fixed;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9998;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s;
+    `;
+    const circle = pullIndicator.querySelector('.pull-circle');
+    circle.style.cssText = `
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.15);
+      border: 2px solid rgba(255,255,255,0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 12px;
+      transition: transform 0.1s ease-out, border-color 0.1s;
+    `;
+    circle.innerHTML = '<span style="font-size:18px;color:#fff;">↓</span>';
+    document.body.appendChild(pullIndicator);
+  }
 
   window.addEventListener('scroll', () => {
     if (hintShown || hasSeenPullHint()) return;
@@ -445,6 +475,7 @@ function initPullToRefresh() {
     if (window.scrollY <= 15) {
       startY = e.touches[0].clientY;
       isPulling = true;
+      hasTriggered = false;
     } else {
       isPulling = false;
     }
@@ -453,17 +484,38 @@ function initPullToRefresh() {
   document.addEventListener('touchmove', (e) => {
     if (!isPulling) return;
     pullDistance = Math.max(0, e.touches[0].clientY - startY);
-    if (pullDistance > 30) {
-      hideFloatingHint();
+
+    // 显示下拉反馈
+    if (pullDistance > 10) {
+      pullIndicator.style.opacity = '1';
+      const progress = Math.min(pullDistance / threshold, 1);
+      const circle = pullIndicator.querySelector('.pull-circle');
+      circle.style.transform = `scale(${0.7 + progress * 0.4}) rotate(${progress * 180}deg)`;
+      circle.style.borderColor = progress >= 1 ? 'rgba(255,80,80,0.9)' : 'rgba(255,255,255,0.5)';
+      if (pullDistance > 30) hideFloatingHint();
     }
   }, { passive: true });
 
   document.addEventListener('touchend', async () => {
     if (!isPulling) return;
     isPulling = false;
-    if (pullDistance > threshold) {
+
+    const circle = pullIndicator.querySelector('.pull-circle');
+
+    if (pullDistance > threshold && !hasTriggered) {
+      hasTriggered = true;
       hideFloatingHint();
+      // “滴”一下的反馈
+      circle.style.transform = 'scale(1.15)';
+      circle.style.borderColor = 'rgba(255,80,80,1)';
+      setTimeout(() => {
+        pullIndicator.style.opacity = '0';
+        circle.style.transform = 'scale(0.7) rotate(0deg)';
+      }, 120);
       await loadData(true);
+    } else {
+      pullIndicator.style.opacity = '0';
+      circle.style.transform = 'scale(0.7) rotate(0deg)';
     }
     pullDistance = 0;
   });
