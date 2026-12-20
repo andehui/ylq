@@ -130,7 +130,6 @@ function getRawDateValue(entry) {
 }
 
 function getRelativeTimeText() {
-  // 模拟推特风格：随机 1~24 小时前
   const hours = Math.floor(Math.random() * 24) + 1;
   return hours + '小时前';
 }
@@ -303,7 +302,7 @@ async function loadData() {
   }
 }
 
-// ========== 无限滚动核心逻辑 ==========
+// ========== 无限滚动 ==========
 
 function resetAndRenderFeed() {
   displayedCount = 0;
@@ -313,7 +312,7 @@ function resetAndRenderFeed() {
 
   const sentinel = document.getElementById('loadMoreSentinel');
   if (sentinel) {
-    sentinel.style.display = '';
+    sentinel.style.display = 'flex';
     sentinel.textContent = '';
   }
 
@@ -323,7 +322,8 @@ function resetAndRenderFeed() {
 function loadMoreEntries() {
   if (isLoadingMore) return;
   if (displayedCount >= filteredEntries.length) {
-    updateSentinelText();
+    const sentinel = document.getElementById('loadMoreSentinel');
+    if (sentinel) sentinel.textContent = filteredEntries.length ? '—— 已经到底了 ——' : '';
     return;
   }
 
@@ -334,17 +334,14 @@ function loadMoreEntries() {
   displayedCount += nextBatch.length;
 
   isLoadingMore = false;
-  updateSentinelText();
-}
 
-function updateSentinelText() {
   const sentinel = document.getElementById('loadMoreSentinel');
-  if (!sentinel) return;
-
-  if (displayedCount >= filteredEntries.length) {
-    sentinel.textContent = filteredEntries.length > 0 ? '—— 已经到底了 ——' : '';
-  } else {
-    sentinel.textContent = '加载中...';
+  if (sentinel) {
+    if (displayedCount >= filteredEntries.length) {
+      sentinel.textContent = '—— 已经到底了 ——';
+    } else {
+      sentinel.textContent = '';
+    }
   }
 }
 
@@ -396,13 +393,10 @@ function appendEntries(entries) {
 
   container.insertAdjacentHTML('beforeend', html);
 
-  // 给新加的翻译按钮绑定事件
   if (showTranslate) {
-    container.querySelectorAll('.translate-btn').forEach(btn => {
-      if (!btn.dataset.bound) {
-        btn.dataset.bound = '1';
-        btn.addEventListener('click', handleTranslateClick);
-      }
+    container.querySelectorAll('.translate-btn:not([data-bound])').forEach(btn => {
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', handleTranslateClick);
     });
   }
 }
@@ -414,12 +408,10 @@ function initInfiniteScroll() {
   if (observer) observer.disconnect();
 
   observer = new IntersectionObserver((entries) => {
-    if (entries[0].isIntersecting && !isLoadingMore) {
+    if (entries[0].isIntersecting) {
       loadMoreEntries();
     }
-  }, {
-    rootMargin: '300px'
-  });
+  }, { rootMargin: '400px' });
 
   observer.observe(sentinel);
 }
