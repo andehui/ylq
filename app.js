@@ -7,6 +7,7 @@ const STORAGE_CSV_KEY = 'ylq_data_csv_v1';
 const STORAGE_DETAIL_CACHE = 'ylq_detail_cache';
 const STORAGE_LAST_BATCH = 'ylq_last_batch_v1';
 const STORAGE_READ_IDS = 'ylq_read_ids_v1';
+const STORAGE_PULL_HINT_SEEN = 'ylq_pull_hint_seen_v1';
 
 const translationCache = new Map();
 
@@ -164,6 +165,14 @@ function prefetchDetails(entries) {
   } catch (e) {}
 }
 
+function hasSeenPullHint() {
+  try { return localStorage.getItem(STORAGE_PULL_HINT_SEEN) === '1'; }
+  catch (e) { return false; }
+}
+function markPullHintSeen() {
+  try { localStorage.setItem(STORAGE_PULL_HINT_SEEN, '1'); } catch (e) {}
+}
+
 function renderEntries(entries) {
   const container = document.getElementById('entriesContainer');
   if (!entries.length) {
@@ -199,7 +208,6 @@ function renderEntries(entries) {
       </article>
     `;
 
-    // 第15条后插入广告位（列表中间）
     if (index === 14) {
       html += `
         <div class="ad-slot" style="margin:1.5rem 0;min-height:90px;background:var(--card);border-radius:12px;display:flex;align-items:center;justify-content:center;color:#666;font-size:0.85rem;">
@@ -339,24 +347,82 @@ function escapeHtml(str) {
   return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+function showFloatingHint() {
+  if (hasSeenPullHint()) return;
+  if (document.getElementById('floatingPullHint')) return;
+
+  const hint = document.createElement('div');
+  hint.id = 'floatingPullHint';
+  hint.innerHTML = '↓ 下拉可换一批新瓜';
+  hint.style.cssText = `
+    position: fixed;
+    top: 70px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255, 60, 60, 0.95);
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: 24px;
+    font-size: 14px;
+    font-weight: 600;
+    z-index: 9999;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    animation: floatHint 0.4s ease-out;
+    pointer-events: none;
+  `;
+  document.body.appendChild(hint);
+
+  const style = document.createElement('style');
+  style.textContent = `
+    @keyframes floatHint {
+      from { opacity: 0; transform: translateX(-50%) translateY(-10px); }
+      to { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+function hideFloatingHint() {
+  const hint = document.getElementById('floatingPullHint');
+  if (hint) {
+    hint.style.transition = 'opacity 0.2s';
+    hint.style.opacity = '0';
+    setTimeout(() => hint.remove(), 200);
+  }
+  markPullHintSeen();
+}
+
 function initPullToRefresh() {
-  const indicator = document.getElementById('pullRefreshIndicator');
-  if (!indicator) return;
+  if (hasSeenPullHint()) return;
+
   let startY = 0, isPulling = false, pullDistance = 0;
+  let hintShown = false;
   const threshold = 80;
 
+  // 用户往下翻到一定距离后才显示提示
+  window.addEventListener('scroll', () => {
+    if (hintShown || hasSeenPullHint()) return;
+    if (window.scrollY > 400) {
+      showFloatingHint();
+      hintShown = true;
+    }
+  }, { passive: true });
+
   document.addEventListener('touchstart', (e) => {
-    if (window.scrollY <= 5) { startY = e.touches[0].clientY; isPulling = true; }
-    else isPulling = false;
+    if (window.scrollY <= 10) {
+      startY = e.touches[0].clientY;
+      isPulling = true;
+    } else {
+      isPulling = false;
+    }
   }, { passive: true });
 
   document.addEventListener('touchmove', (e) => {
     if (!isPulling) return;
     pullDistance = Math.max(0, e.touches[0].clientY - startY);
-    if (pullDistance > 0) {
-      indicator.classList.add('visible');
-      indicator.style.transform = `translateY(${Math.min(pullDistance * 0.4, 60)}px)`;
-      indicator.querySelector('.pull-text').textContent = pullDistance > threshold ? '松开换一批新瓜' : '下拉换一批';
+    // 真正开始下拉时立刻隐藏提示
+    if (pullDistance > 20) {
+      hideFloatingHint();
     }
   }, { passive: true });
 
@@ -364,11 +430,9 @@ function initPullToRefresh() {
     if (!isPulling) return;
     isPulling = false;
     if (pullDistance > threshold) {
-      indicator.querySelector('.pull-text').textContent = '换一批中...';
+      hideFloatingHint();
       await loadData(true);
     }
-    indicator.classList.remove('visible');
-    indicator.style.transform = '';
     pullDistance = 0;
   });
 }
