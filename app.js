@@ -1,9 +1,7 @@
 let allEntries = [];
 let filteredEntries = [];
 let displayedCount = 0;
-const BATCH_SIZE = 20;
-let isLoadingMore = false;
-let observer = null;
+const PAGE_SIZE = 50;
 
 const STORAGE_SEEN_IDS_KEY = 'ylq_seen_entry_ids_v1';
 const STORAGE_LAST_TOP_SIGNATURE_KEY = 'ylq_last_top_signature_v1';
@@ -11,6 +9,7 @@ const STORAGE_CSV_KEY = 'ylq_data_csv_v1';
 
 let latestEntryIdsSet = new Set();
 let showingOnlyNewPosts = false;
+let isLoadingMore = false;
 
 // ========== 翻译相关 ==========
 const translationCache = new Map();
@@ -151,6 +150,24 @@ function shuffleArray(array) {
   return arr;
 }
 
+function sortEntriesNewestFirst(entries) {
+  return [...entries].sort((a, b) => {
+    const tsA = parseEntryTimestamp(a);
+    const tsB = parseEntryTimestamp(b);
+
+    if (tsA !== null && tsB !== null && tsA !== tsB) {
+      return tsB - tsA;
+    }
+    if (tsA !== null && tsB === null) {
+      return -1;
+    }
+    if (tsA === null && tsB !== null) {
+      return 1;
+    }
+    return (b._rowIndex || 0) - (a._rowIndex || 0);
+  });
+}
+
 function getEntryUniqueKey(entry) {
   const idPart = String(entry.id || '').trim();
   const datePart = getRawDateValue(entry);
@@ -242,14 +259,14 @@ function handleNewPostsBannerClick() {
     filteredEntries = newItems.length > 0 ? [...newItems] : [...allEntries];
     saveSeenKeys(allEntries);
     renderNewPostsBannerState(newItems.length, true);
-    resetAndRenderFeed();
+    renderInitialBatch();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   } else {
     showingOnlyNewPosts = false;
     latestEntryIdsSet.clear();
     filteredEntries = [...allEntries];
     bannerHideOrReset();
-    resetAndRenderFeed();
+    renderInitialBatch();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 }
@@ -262,97 +279,12 @@ function bannerHideOrReset() {
   }
 }
 
-// ========== 缓存优先加载 ==========
-function renderFromData(entries) {
-  allEntries = entries;
-  filteredEntries = [...allEntries];
-  detectAndRenderNewPostsBanner();
-  resetAndRenderFeed();
-  initInfiniteScroll();
-}
-
-async function loadData() {
-  // 1. 先尝试用缓存秒开
-  let cachedText = null;
-  try {
-    cachedText = sessionStorage.getItem(STORAGE_CSV_KEY);
-  } catch (e) {}
-
-  if (cachedText) {
-    const cachedEntries = shuffleArray(parseCSV(cachedText));
-    renderFromData(cachedEntries);
-  }
-
-  // 2. 后台拉最新数据
-  try {
-    const res = await fetch('data.csv', { cache: 'no-store' });
-    const text = await res.text();
-
-    try {
-      sessionStorage.setItem(STORAGE_CSV_KEY, text);
-    } catch (e) {}
-
-    const freshEntries = shuffleArray(parseCSV(text));
-
-    // 如果和缓存不一样，或者之前没有缓存，就更新
-    if (!cachedText || text !== cachedText) {
-      renderFromData(freshEntries);
-    }
-  } catch (e) {
-    if (!cachedText) {
-      document.getElementById('entriesContainer').innerHTML =
-        '<div class="no-results">数据加载失败，请检查 data.csv 文件</div>';
-    }
-  }
-}
-
-// ========== 无限滚动 ==========
-function resetAndRenderFeed() {
-  displayedCount = 0;
-  isLoadingMore = false;
+function renderEntries(entries, append = false) {
   const container = document.getElementById('entriesContainer');
-  if (container) container.innerHTML = '';
-
-  const sentinel = document.getElementById('loadMoreSentinel');
-  if (sentinel) {
-    sentinel.style.display = 'flex';
-    sentinel.textContent = '';
-  }
-
-  loadMoreEntries();
-}
-
-function loadMoreEntries() {
-  if (isLoadingMore) return;
-  if (displayedCount >= filteredEntries.length) {
-    const sentinel = document.getElementById('loadMoreSentinel');
-    if (sentinel) sentinel.textContent = filteredEntries.length ? '—— 已经到底了 ——' : '';
+  if (!entries.length && !append) {
+    container.innerHTML = '<div class="no-results">没有找到匹配的内容</div>';
     return;
   }
-
-  isLoadingMore = true;
-
-  const nextBatch = filteredEntries.slice(displayedCount, displayedCount + BATCH_SIZE);
-  appendEntries(nextBatch);
-  displayedCount += nextBatch.length;
-
-  isLoadingMore = false;
-
-  const sentinel = document.getElementById('loadMoreSentinel');
-  if (sentinel) {
-    if (displayedCount >= filteredEntries.length) {
-      sentinel.textContent = '—— 已经到底了 ——';
-    } else {
-      sentinel.textContent = '';
-    }
-  }
-}
-
-function appendEntries(entries) {
-  if (!entries.length) return;
-
-  const container = document.getElementById('entriesContainer');
-  if (!container) return;
 
   const targetLang = getUserTargetLang();
   const showTranslate = targetLang !== 'zh';
@@ -394,7 +326,11 @@ function appendEntries(entries) {
     `;
   }).join('');
 
-  container.insertAdjacentHTML('beforeend', html);
+  if (append) {
+    container.insertAdjacentHTML('beforeend', html);
+  } else {
+    container.innerHTML = html;
+  }
 
   if (showTranslate) {
     container.querySelectorAll('.translate-btn:not([data-bound])').forEach(btn => {
@@ -404,19 +340,61 @@ function appendEntries(entries) {
   }
 }
 
-function initInfiniteScroll() {
-  const sentinel = document.getElementById('loadMoreSentinel');
-  if (!sentinel) return;
+function renderInitialBatch() {
+  displayedCount = Math.min(PAGE_SIZE, filteredEntries.length);
+  const firstBatch = filteredEntries.slice(0, displayedCount);
+  renderEntries(firstBatch, false);
+  updateLoadInfo();
+}
 
-  if (observer) observer.disconnect();
+function updateLoadInfo() {
+  const el = document.getElementById('paginationContainer');
+  if (!el) return;
+  const total = filteredEntries.length;
+  if (total === 0) {
+    el.innerHTML = '';
+    return;
+  }
+  const shown = Math.min(displayedCount, total);
+  el.innerHTML = `<div class="page-info">已显示 ${shown} / ${total} 条 · 继续下滑加载更多</div>`;
+}
 
-  observer = new IntersectionObserver((entries) => {
-    if (entries[0].isIntersecting) {
-      loadMoreEntries();
-    }
-  }, { rootMargin: '400px' });
+function loadMoreIfNeeded() {
+  if (isLoadingMore) return;
+  if (displayedCount >= filteredEntries.length) return;
 
-  observer.observe(sentinel);
+  const nearBottom = window.innerHeight + window.scrollY >= document.body.offsetHeight - 600;
+  if (!nearBottom) return;
+
+  isLoadingMore = true;
+  const nextBatch = filteredEntries.slice(displayedCount, displayedCount + PAGE_SIZE);
+  displayedCount += nextBatch.length;
+
+  renderEntries(nextBatch, true);
+  updateLoadInfo();
+
+  setTimeout(() => { isLoadingMore = false; }, 150);
+}
+
+async function loadData() {
+  try {
+    const res = await fetch('data.csv', { cache: 'no-store' });
+    const text = await res.text();
+
+    try {
+      sessionStorage.setItem(STORAGE_CSV_KEY, text);
+    } catch (e) {}
+
+    const parsed = parseCSV(text);
+    allEntries = shuffleArray(parsed);
+    filteredEntries = [...allEntries];
+
+    detectAndRenderNewPostsBanner();
+    renderInitialBatch();
+  } catch (e) {
+    document.getElementById('entriesContainer').innerHTML =
+      '<div class="no-results">数据加载失败，请检查 data.csv 文件</div>';
+  }
 }
 
 async function handleTranslateClick(e) {
@@ -481,7 +459,8 @@ function filterEntries() {
   });
 
   filteredEntries = matched;
-  resetAndRenderFeed();
+  renderInitialBatch();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function escapeHtml(str) {
@@ -537,6 +516,9 @@ function initPullToRefresh() {
     pullDistance = 0;
   });
 }
+
+// 无限滚动监听
+window.addEventListener('scroll', loadMoreIfNeeded, { passive: true });
 
 document.addEventListener('DOMContentLoaded', () => {
   loadData();
