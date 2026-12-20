@@ -6,7 +6,6 @@ const STORAGE_SHOWN_IDS_KEY = 'ylq_shown_ids_v1';
 const STORAGE_CSV_KEY = 'ylq_data_csv_v1';
 const STORAGE_DETAIL_CACHE = 'ylq_detail_cache';
 
-// ========== 翻译 ==========
 const translationCache = new Map();
 
 function getUserTargetLang() {
@@ -213,6 +212,7 @@ function renderEntries(entries) {
 
 async function loadData(isRefresh = false) {
   const container = document.getElementById('entriesContainer');
+
   let cachedText = null;
   try { cachedText = localStorage.getItem(STORAGE_CSV_KEY); } catch (e) {}
 
@@ -221,17 +221,32 @@ async function loadData(isRefresh = false) {
     try { allParsed = parseCSV(cachedText); } catch (e) {}
   }
 
+  // 有缓存且不是刷新 → 直接秒开，不请求网络
+  if (allParsed.length && !isRefresh) {
+    allEntries = allParsed;
+    filteredEntries = [...allEntries];
+    const batch = pickRandomBatch(filteredEntries, PAGE_SIZE);
+    renderEntries(batch);
+
+    const doPrefetch = () => prefetchDetails(batch);
+    if (window.requestIdleCallback) requestIdleCallback(doPrefetch);
+    else setTimeout(doPrefetch, 200);
+
+    const sentinel = document.getElementById('loadMoreSentinel');
+    if (sentinel) {
+      sentinel.innerHTML = `<div class="page-info">已随机浏览 ${getShownIds().size} / ${allEntries.length} 条 · 下拉换一批</div>`;
+    }
+    return;
+  }
+
+  // 只有刷新或完全没缓存时才请求
   try {
     const res = await fetch('data.csv', { cache: 'no-store' });
     if (res.ok) {
       const text = await res.text();
-      if (text !== cachedText) {
-        try { localStorage.setItem(STORAGE_CSV_KEY, text); } catch (e) {}
-        allParsed = parseCSV(text);
-        clearShownIds();
-      } else if (!allParsed.length) {
-        allParsed = parseCSV(text);
-      }
+      try { localStorage.setItem(STORAGE_CSV_KEY, text); } catch (e) {}
+      allParsed = parseCSV(text);
+      if (isRefresh) clearShownIds();
     }
   } catch (e) {
     if (!allParsed.length && cachedText) {
@@ -250,7 +265,6 @@ async function loadData(isRefresh = false) {
   const batch = pickRandomBatch(filteredEntries, PAGE_SIZE);
   renderEntries(batch);
 
-  // 空闲时预缓存详情
   const doPrefetch = () => prefetchDetails(batch);
   if (window.requestIdleCallback) requestIdleCallback(doPrefetch);
   else setTimeout(doPrefetch, 200);
