@@ -2,10 +2,9 @@ let allEntries = [];
 let filteredEntries = [];
 let displayedCount = 0;
 const PAGE_SIZE = 50;
-let currentOffset = 0;
 
 const STORAGE_SEEN_IDS_KEY = 'ylq_seen_entry_ids_v1';
-const STORAGE_LAST_TOP_SIGNATURE_KEY = 'ylq_last_top_signature_v1';
+const STORAGE_SHOWN_IDS_KEY = 'ylq_shown_ids_v1';
 const STORAGE_CSV_KEY = 'ylq_data_csv_v1';
 
 let latestEntryIdsSet = new Set();
@@ -44,9 +43,7 @@ async function translateText(text, targetLang = 'en') {
       translationCache.set(cacheKey, translated);
       return translated;
     }
-  } catch (e) {
-    console.warn('Google translate failed:', e);
-  }
+  } catch (e) {}
 
   try {
     const mmUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0, 500))}&langpair=zh-CN|${targetLang}`;
@@ -120,26 +117,12 @@ function parseCSV(text) {
 }
 
 function getRawDateValue(entry) {
-  return (
-    entry.updated ||
-    entry.update ||
-    entry.updated_at ||
-    entry.date ||
-    ''
-  ).trim();
+  return (entry.updated || entry.update || entry.updated_at || entry.date || '').trim();
 }
 
 function getRelativeTimeText() {
   const hours = Math.floor(Math.random() * 24) + 1;
   return hours + '小时前';
-}
-
-function parseEntryTimestamp(entry) {
-  const raw = getRawDateValue(entry);
-  if (!raw) return null;
-  const normalized = raw.replace(/\//g, '-');
-  const ts = Date.parse(normalized);
-  return Number.isNaN(ts) ? null : ts;
 }
 
 function shuffleArray(array) {
@@ -151,33 +134,16 @@ function shuffleArray(array) {
   return arr;
 }
 
-function sortEntriesNewestFirst(entries) {
-  return [...entries].sort((a, b) => {
-    const tsA = parseEntryTimestamp(a);
-    const tsB = parseEntryTimestamp(b);
-
-    if (tsA !== null && tsB !== null && tsA !== tsB) {
-      return tsB - tsA;
-    }
-    if (tsA !== null && tsB === null) {
-      return -1;
-    }
-    if (tsA === null && tsB !== null) {
-      return 1;
-    }
-    return (b._rowIndex || 0) - (a._rowIndex || 0);
-  });
-}
-
 function getEntryUniqueKey(entry) {
   const idPart = String(entry.id || '').trim();
   const datePart = getRawDateValue(entry);
   return idPart ? `${idPart}__${datePart}` : `row_${entry._rowIndex}__${datePart}`;
 }
 
-function getSeenKeys() {
+// ========== 已显示记录管理 ==========
+function getShownIds() {
   try {
-    const raw = localStorage.getItem(STORAGE_SEEN_IDS_KEY);
+    const raw = localStorage.getItem(STORAGE_SHOWN_IDS_KEY);
     const arr = raw ? JSON.parse(raw) : [];
     return new Set(Array.isArray(arr) ? arr : []);
   } catch (e) {
@@ -185,83 +151,35 @@ function getSeenKeys() {
   }
 }
 
-function saveSeenKeys(entries) {
+function addShownIds(entries) {
   try {
-    const keys = entries.map(getEntryUniqueKey);
-    localStorage.setItem(STORAGE_SEEN_IDS_KEY, JSON.stringify(keys));
-    if (entries.length > 0) {
-      localStorage.setItem(STORAGE_LAST_TOP_SIGNATURE_KEY, getEntryUniqueKey(entries[0]));
-    }
+    const shown = getShownIds();
+    entries.forEach(e => shown.add(getEntryUniqueKey(e)));
+    localStorage.setItem(STORAGE_SHOWN_IDS_KEY, JSON.stringify([...shown]));
   } catch (e) {}
 }
 
-function detectAndRenderNewPostsBanner() {
-  const seenKeys = getSeenKeys();
-  const newItems = allEntries.filter(entry => !seenKeys.has(getEntryUniqueKey(entry)));
-  latestEntryIdsSet = new Set(newItems.map(getEntryUniqueKey));
-
-  if (newItems.length > 0) {
-    renderNewPostsBannerState(newItems.length, false);
-  } else {
-    bannerHideOrReset();
-  }
+function clearShownIds() {
+  try {
+    localStorage.removeItem(STORAGE_SHOWN_IDS_KEY);
+  } catch (e) {}
 }
 
-function bannerHideOrReset() {
-  const banner = document.getElementById('newPostsBanner');
-  if (banner) {
-    banner.classList.remove('active-filter');
-    banner.style.display = 'none';
+// 随机抽取一批未显示过的内容
+function pickRandomBatch(allItems, size = PAGE_SIZE) {
+  const shown = getShownIds();
+  let available = allItems.filter(e => !shown.has(getEntryUniqueKey(e)));
+
+  // 如果未显示的不够了，就重置记录重新开始
+  if (available.length < size) {
+    clearShownIds();
+    available = [...allItems];
   }
-}
 
-function renderNewPostsBannerState(count, isFilteredToNew) {
-  const banner = document.getElementById('newPostsBanner');
-  if (!banner) return;
-
-  banner.style.display = 'flex';
-  if (isFilteredToNew) {
-    banner.classList.add('active-filter');
-    banner.innerHTML = `
-      <span class="new-posts-text">正在查看最新更新的帖子 · 点击返回全部时间线</span>
-      <span class="new-posts-action">显示全部</span>
-    `;
-  } else {
-    banner.classList.remove('active-filter');
-    banner.innerHTML = `
-      <span class="new-posts-dot"></span>
-      <span class="new-posts-text">有 <strong>${count}</strong> 条最新帖子已更新</span>
-      <span class="new-posts-action">显示更多新帖子</span>
-    `;
-  }
-}
-
-function handleNewPostsBannerClick() {
-  const seenKeys = getSeenKeys();
-  const newItems = allEntries.filter(entry => !seenKeys.has(getEntryUniqueKey(entry)));
-
-  if (!showingOnlyNewPosts) {
-    showingOnlyNewPosts = true;
-    document.getElementById('searchInput').value = '';
-    document.getElementById('categoryFilter').value = '';
-
-    filteredEntries = newItems.length > 0 ? [...newItems] : [...allEntries];
-    saveSeenKeys(allEntries);
-    renderNewPostsBannerState(newItems.length, true);
-    currentOffset = Math.min(PAGE_SIZE, filteredEntries.length);
-    displayedCount = currentOffset;
-    renderEntries(filteredEntries.slice(0, currentOffset), false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  } else {
-    showingOnlyNewPosts = false;
-    latestEntryIdsSet.clear();
-    filteredEntries = [...allEntries];
-    bannerHideOrReset();
-    currentOffset = Math.min(PAGE_SIZE, filteredEntries.length);
-    displayedCount = currentOffset;
-    renderEntries(filteredEntries.slice(0, currentOffset), false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
+  const shuffled = shuffleArray(available);
+  const batch = shuffled.slice(0, Math.min(size, shuffled.length));
+  addShownIds(batch);
+  return batch;
 }
 
 function renderEntries(entries, append = false) {
@@ -276,7 +194,6 @@ function renderEntries(entries, append = false) {
 
   const html = entries.map(entry => {
     const detailUrl = `detail.html?id=${encodeURIComponent(entry.id)}`;
-    const isFresh = latestEntryIdsSet.has(getEntryUniqueKey(entry));
 
     const translateBtn = showTranslate ? `
       <button class="translate-btn" data-id="${escapeHtml(entry.id)}" data-text="${escapeHtml(entry.summary || '')}">
@@ -286,10 +203,9 @@ function renderEntries(entries, append = false) {
     ` : '';
 
     return `
-      <article class="entry ${isFresh ? 'entry-new' : ''}" data-id="${escapeHtml(entry.id)}">
+      <article class="entry" data-id="${escapeHtml(entry.id)}">
         <div class="entry-header">
           <h2 class="entry-title">
-            ${isFresh ? '<span class="new-badge">最新</span>' : ''}
             <a href="${detailUrl}">${escapeHtml(entry.title)}</a>
           </h2>
         </div>
@@ -325,39 +241,6 @@ function renderEntries(entries, append = false) {
   }
 }
 
-function updateLoadInfo() {
-  const el = document.getElementById('loadMoreSentinel');
-  if (!el) return;
-  const total = filteredEntries.length;
-  if (total === 0) {
-    el.innerHTML = '';
-    return;
-  }
-  const shown = Math.min(currentOffset, total);
-  el.innerHTML = shown >= total 
-    ? `<div class="page-info">已显示全部 ${total} 条</div>`
-    : `<div class="page-info">已显示 ${shown} / ${total} 条 · 下拉或继续下滑加载更多</div>`;
-}
-
-function loadMoreIfNeeded() {
-  if (isLoadingMore) return;
-  if (currentOffset >= filteredEntries.length) return;
-
-  const nearBottom = window.innerHeight + window.scrollY >= document.body.offsetHeight - 600;
-  if (!nearBottom) return;
-
-  isLoadingMore = true;
-  const nextCount = Math.min(currentOffset + PAGE_SIZE, filteredEntries.length);
-  const nextBatch = filteredEntries.slice(currentOffset, nextCount);
-  currentOffset = nextCount;
-  displayedCount = currentOffset;
-
-  renderEntries(nextBatch, true);
-  updateLoadInfo();
-
-  setTimeout(() => { isLoadingMore = false; }, 150);
-}
-
 async function loadData(isRefresh = false) {
   const container = document.getElementById('entriesContainer');
 
@@ -368,14 +251,11 @@ async function loadData(isRefresh = false) {
 
   let allParsed = [];
 
-  // 有缓存且不是强制刷新时，先用缓存
-  if (cachedText && !isRefresh) {
-    try {
-      allParsed = parseCSV(cachedText);
-    } catch (e) {}
+  if (cachedText) {
+    try { allParsed = parseCSV(cachedText); } catch (e) {}
   }
 
-  // 后台拉最新数据
+  // 后台更新数据
   try {
     const res = await fetch('data.csv', { cache: 'no-store' });
     if (res.ok) {
@@ -386,6 +266,8 @@ async function loadData(isRefresh = false) {
           sessionStorage.setItem(STORAGE_CSV_KEY, text);
         } catch (e) {}
         allParsed = parseCSV(text);
+        // 数据更新了，清空已显示记录，避免新旧数据冲突
+        clearShownIds();
       } else if (!allParsed.length) {
         allParsed = parseCSV(text);
       }
@@ -401,19 +283,19 @@ async function loadData(isRefresh = false) {
     return;
   }
 
-  allEntries = shuffleArray(allParsed);
+  allEntries = allParsed;
   filteredEntries = [...allEntries];
 
-  if (isRefresh) {
-    currentOffset = Math.min(currentOffset + PAGE_SIZE, filteredEntries.length);
-  } else {
-    currentOffset = Math.min(PAGE_SIZE, filteredEntries.length);
-  }
+  // 随机抽取一批（刷新时也是重新抽一批）
+  const batch = pickRandomBatch(filteredEntries, PAGE_SIZE);
+  renderEntries(batch, false);
 
-  displayedCount = currentOffset;
-  detectAndRenderNewPostsBanner();
-  renderEntries(filteredEntries.slice(0, currentOffset), false);
-  updateLoadInfo();
+  // 更新底部提示
+  const sentinel = document.getElementById('loadMoreSentinel');
+  if (sentinel) {
+    const shown = getShownIds().size;
+    sentinel.innerHTML = `<div class="page-info">已随机浏览 ${shown} / ${allEntries.length} 条 · 下拉换一批</div>`;
+  }
 }
 
 async function handleTranslateClick(e) {
@@ -460,7 +342,6 @@ async function handleTranslateClick(e) {
 }
 
 function filterEntries() {
-  showingOnlyNewPosts = false;
   const query = document.getElementById('searchInput').value.toLowerCase().trim();
   const category = document.getElementById('categoryFilter').value;
 
@@ -473,15 +354,12 @@ function filterEntries() {
       (entry.tags || []).some(t => t.toLowerCase().includes(query));
 
     const matchesCategory = !category || entry.category === category;
-
     return matchesQuery && matchesCategory;
   });
 
   filteredEntries = matched;
-  currentOffset = Math.min(PAGE_SIZE, filteredEntries.length);
-  displayedCount = currentOffset;
-  renderEntries(filteredEntries.slice(0, currentOffset), false);
-  updateLoadInfo();
+  const batch = pickRandomBatch(filteredEntries, PAGE_SIZE);
+  renderEntries(batch, false);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -520,7 +398,7 @@ function initPullToRefresh() {
     if (pullDistance > 0) {
       indicator.classList.add('visible');
       indicator.style.transform = `translateY(${Math.min(pullDistance * 0.4, 60)}px)`;
-      indicator.querySelector('.pull-text').textContent = pullDistance > threshold ? '松开加载更多' : '下拉加载更多';
+      indicator.querySelector('.pull-text').textContent = pullDistance > threshold ? '松开换一批' : '下拉换一批';
     }
   }, { passive: true });
 
@@ -529,7 +407,7 @@ function initPullToRefresh() {
     isPulling = false;
 
     if (pullDistance > threshold) {
-      indicator.querySelector('.pull-text').textContent = '加载中...';
+      indicator.querySelector('.pull-text').textContent = '换一批中...';
       await loadData(true);
     }
 
@@ -539,24 +417,17 @@ function initPullToRefresh() {
   });
 }
 
-// 无限滚动监听
-window.addEventListener('scroll', loadMoreIfNeeded, { passive: true });
-
 document.addEventListener('DOMContentLoaded', () => {
   loadData(false);
 
   const searchInput = document.getElementById('searchInput');
   const categoryFilter = document.getElementById('categoryFilter');
-  const newPostsBanner = document.getElementById('newPostsBanner');
 
   if (searchInput) {
     searchInput.addEventListener('input', filterEntries);
   }
   if (categoryFilter) {
     categoryFilter.addEventListener('change', filterEntries);
-  }
-  if (newPostsBanner) {
-    newPostsBanner.addEventListener('click', handleNewPostsBannerClick);
   }
 
   initPullToRefresh();
