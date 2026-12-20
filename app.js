@@ -354,16 +354,13 @@ async function handleTranslateClick(e) {
 
 function filterEntries() {
   const query = document.getElementById('searchInput').value.toLowerCase().trim();
-  const category = document.getElementById('categoryFilter').value;
   const matched = allEntries.filter(entry => {
-    const matchesQuery = !query ||
+    return !query ||
       (entry.title || '').toLowerCase().includes(query) ||
       (entry.person || '').toLowerCase().includes(query) ||
       (entry.summary || '').toLowerCase().includes(query) ||
       (entry.content || '').toLowerCase().includes(query) ||
       (entry.tags || []).some(t => t.toLowerCase().includes(query));
-    const matchesCategory = !category || entry.category === category;
-    return matchesQuery && matchesCategory;
   });
   const batch = pickRandomBatch(matched, PAGE_SIZE);
   saveLastBatch(batch);
@@ -430,7 +427,6 @@ function initPullToRefresh() {
   let hasTriggered = false;
   const threshold = 90;
 
-  // 创建下拉反馈指示器（圆形，像手指拉动）
   let pullIndicator = document.getElementById('pullFeedback');
   if (!pullIndicator) {
     pullIndicator = document.createElement('div');
@@ -484,8 +480,6 @@ function initPullToRefresh() {
   document.addEventListener('touchmove', (e) => {
     if (!isPulling) return;
     pullDistance = Math.max(0, e.touches[0].clientY - startY);
-
-    // 显示下拉反馈
     if (pullDistance > 10) {
       pullIndicator.style.opacity = '1';
       const progress = Math.min(pullDistance / threshold, 1);
@@ -499,13 +493,10 @@ function initPullToRefresh() {
   document.addEventListener('touchend', async () => {
     if (!isPulling) return;
     isPulling = false;
-
     const circle = pullIndicator.querySelector('.pull-circle');
-
     if (pullDistance > threshold && !hasTriggered) {
       hasTriggered = true;
       hideFloatingHint();
-      // “滴”一下的反馈
       circle.style.transform = 'scale(1.15)';
       circle.style.borderColor = 'rgba(255,80,80,1)';
       setTimeout(() => {
@@ -524,6 +515,5 @@ function initPullToRefresh() {
 document.addEventListener('DOMContentLoaded', () => {
   loadData(false);
   document.getElementById('searchInput')?.addEventListener('input', filterEntries);
-  document.getElementById('categoryFilter')?.addEventListener('change', filterEntries);
   initPullToRefresh();
 });
