@@ -174,7 +174,8 @@ function renderEntries(entries) {
   const targetLang = getUserTargetLang();
   const showTranslate = targetLang !== 'zh';
 
-  container.innerHTML = entries.map(entry => {
+  let html = '';
+  entries.forEach((entry, index) => {
     const detailUrl = `detail.html?id=${encodeURIComponent(entry.id)}`;
     const isRead = readIds.has(String(entry.id));
     const translateBtn = showTranslate ? `
@@ -182,7 +183,7 @@ function renderEntries(entries) {
       <div class="translation-box" id="trans-${escapeHtml(entry.id)}" style="display:none;"></div>
     ` : '';
 
-    return `
+    html += `
       <article class="entry ${isRead ? 'entry-read' : ''}" data-id="${escapeHtml(entry.id)}">
         <div class="entry-header">
           <h2 class="entry-title"><a href="${detailUrl}" data-id="${escapeHtml(entry.id)}">${escapeHtml(entry.title)}</a></h2>
@@ -197,9 +198,19 @@ function renderEntries(entries) {
         <div class="meta">${(entry.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</div>
       </article>
     `;
-  }).join('');
 
-  // 点击时标记已读
+    // 第15条后插入广告位（列表中间）
+    if (index === 14) {
+      html += `
+        <div class="ad-slot" style="margin:1.5rem 0;min-height:90px;background:var(--card);border-radius:12px;display:flex;align-items:center;justify-content:center;color:#666;font-size:0.85rem;">
+          广告
+        </div>
+      `;
+    }
+  });
+
+  container.innerHTML = html;
+
   container.querySelectorAll('a[data-id]').forEach(a => {
     a.addEventListener('click', () => markAsRead(a.dataset.id));
   });
@@ -222,7 +233,6 @@ async function loadData(isRefresh = false) {
     try { allParsed = parseCSV(cachedText); } catch (e) {}
   }
 
-  // 有缓存且不是刷新 → 优先恢复上次那一批
   if (allParsed.length && !isRefresh) {
     allEntries = allParsed;
     filteredEntries = [...allEntries];
@@ -241,7 +251,6 @@ async function loadData(isRefresh = false) {
     return;
   }
 
-  // 刷新或无缓存才请求
   try {
     const res = await fetch('data.csv', { cache: 'no-store' });
     if (res.ok) {
