@@ -5,6 +5,8 @@ const PAGE_SIZE = 50;
 const STORAGE_SHOWN_IDS_KEY = 'ylq_shown_ids_v1';
 const STORAGE_CSV_KEY = 'ylq_data_csv_v1';
 const STORAGE_DETAIL_CACHE = 'ylq_detail_cache';
+const STORAGE_LAST_BATCH = 'ylq_last_batch_v1';
+const STORAGE_READ_IDS = 'ylq_read_ids_v1';
 
 const translationCache = new Map();
 
@@ -20,20 +22,15 @@ async function translateText(text, targetLang = 'en') {
   if (!text || text.trim().length === 0) return '';
   const cacheKey = `${targetLang}::${text.slice(0, 300)}`;
   if (translationCache.has(cacheKey)) return translationCache.get(cacheKey);
-
   try {
     const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=zh-CN&tl=${targetLang}&dt=t&q=${encodeURIComponent(text)}`;
     const res = await fetch(url);
     const data = await res.json();
     if (Array.isArray(data) && Array.isArray(data[0])) {
       const translated = data[0].map(item => item[0]).join('');
-      if (translated) {
-        translationCache.set(cacheKey, translated);
-        return translated;
-      }
+      if (translated) { translationCache.set(cacheKey, translated); return translated; }
     }
   } catch (e) {}
-
   try {
     const mmUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0, 500))}&langpair=zh-CN|${targetLang}`;
     const mmRes = await fetch(mmUrl);
@@ -50,10 +47,7 @@ async function translateText(text, targetLang = 'en') {
 function parseCSV(text) {
   const cleanText = text.replace(/^\uFEFF/, '');
   const records = [];
-  let row = [];
-  let current = '';
-  let inQuotes = false;
-
+  let row = [], current = '', inQuotes = false;
   for (let i = 0; i < cleanText.length; i++) {
     const c = cleanText[i];
     if (c === '"') {
@@ -68,11 +62,7 @@ function parseCSV(text) {
       row = []; current = '';
     } else current += c;
   }
-  if (current !== '' || row.length > 0) {
-    row.push(current);
-    if (row.some(cell => cell.trim() !== '')) records.push(row);
-  }
-
+  if (current || row.length) { row.push(current); if (row.some(c => c.trim())) records.push(row); }
   if (records.length < 2) return [];
   const headers = records[0].map(h => h.trim());
   const result = [];
@@ -92,11 +82,7 @@ function parseCSV(text) {
 function getRawDateValue(entry) {
   return (entry.updated || entry.update || entry.updated_at || entry.date || '').trim();
 }
-
-function getRelativeTimeText() {
-  return (Math.floor(Math.random() * 24) + 1) + '小时前';
-}
-
+function getRelativeTimeText() { return (Math.floor(Math.random() * 24) + 1) + '小时前'; }
 function shuffleArray(array) {
   const arr = [...array];
   for (let i = arr.length - 1; i > 0; i--) {
@@ -105,7 +91,6 @@ function shuffleArray(array) {
   }
   return arr;
 }
-
 function getEntryUniqueKey(entry) {
   const idPart = String(entry.id || '').trim();
   const datePart = getRawDateValue(entry);
@@ -113,12 +98,9 @@ function getEntryUniqueKey(entry) {
 }
 
 function getShownIds() {
-  try {
-    const raw = localStorage.getItem(STORAGE_SHOWN_IDS_KEY);
-    return new Set(raw ? JSON.parse(raw) : []);
-  } catch (e) { return new Set(); }
+  try { return new Set(JSON.parse(localStorage.getItem(STORAGE_SHOWN_IDS_KEY) || '[]')); }
+  catch (e) { return new Set(); }
 }
-
 function addShownIds(entries) {
   try {
     const shown = getShownIds();
@@ -126,18 +108,40 @@ function addShownIds(entries) {
     localStorage.setItem(STORAGE_SHOWN_IDS_KEY, JSON.stringify([...shown]));
   } catch (e) {}
 }
+function clearShownIds() { try { localStorage.removeItem(STORAGE_SHOWN_IDS_KEY); } catch (e) {} }
 
-function clearShownIds() {
-  try { localStorage.removeItem(STORAGE_SHOWN_IDS_KEY); } catch (e) {}
+function getReadIds() {
+  try { return new Set(JSON.parse(localStorage.getItem(STORAGE_READ_IDS) || '[]')); }
+  catch (e) { return new Set(); }
+}
+function markAsRead(id) {
+  try {
+    const reads = getReadIds();
+    reads.add(String(id));
+    localStorage.setItem(STORAGE_READ_IDS, JSON.stringify([...reads]));
+  } catch (e) {}
+}
+
+function saveLastBatch(entries) {
+  try {
+    const ids = entries.map(e => String(e.id));
+    localStorage.setItem(STORAGE_LAST_BATCH, JSON.stringify(ids));
+  } catch (e) {}
+}
+function getLastBatch(allItems) {
+  try {
+    const ids = JSON.parse(localStorage.getItem(STORAGE_LAST_BATCH) || '[]');
+    if (!ids.length) return null;
+    const map = new Map(allItems.map(e => [String(e.id), e]));
+    const batch = ids.map(id => map.get(id)).filter(Boolean);
+    return batch.length >= 10 ? batch : null;
+  } catch (e) { return null; }
 }
 
 function pickRandomBatch(allItems, size = PAGE_SIZE) {
   const shown = getShownIds();
   let available = allItems.filter(e => !shown.has(getEntryUniqueKey(e)));
-  if (available.length < size) {
-    clearShownIds();
-    available = [...allItems];
-  }
+  if (available.length < size) { clearShownIds(); available = [...allItems]; }
   const batch = shuffleArray(available).slice(0, Math.min(size, available.length));
   addShownIds(batch);
   return batch;
@@ -148,22 +152,14 @@ function prefetchDetails(entries) {
     const cache = JSON.parse(localStorage.getItem(STORAGE_DETAIL_CACHE) || '{}');
     entries.forEach(entry => {
       cache[String(entry.id)] = {
-        id: entry.id,
-        title: entry.title,
-        person: entry.person,
-        category: entry.category,
-        date: entry.date,
-        summary: entry.summary,
-        content: entry.content,
-        tags: entry.tags,
-        sources: entry.sources,
+        id: entry.id, title: entry.title, person: entry.person,
+        category: entry.category, date: entry.date, summary: entry.summary,
+        content: entry.content, tags: entry.tags, sources: entry.sources,
         updated: entry.updated || entry.date
       };
     });
     const keys = Object.keys(cache);
-    if (keys.length > 300) {
-      keys.slice(0, keys.length - 300).forEach(k => delete cache[k]);
-    }
+    if (keys.length > 400) keys.slice(0, keys.length - 400).forEach(k => delete cache[k]);
     localStorage.setItem(STORAGE_DETAIL_CACHE, JSON.stringify(cache));
   } catch (e) {}
 }
@@ -174,33 +170,39 @@ function renderEntries(entries) {
     container.innerHTML = '<div class="no-results">没有找到匹配的内容</div>';
     return;
   }
-
+  const readIds = getReadIds();
   const targetLang = getUserTargetLang();
   const showTranslate = targetLang !== 'zh';
 
   container.innerHTML = entries.map(entry => {
     const detailUrl = `detail.html?id=${encodeURIComponent(entry.id)}`;
+    const isRead = readIds.has(String(entry.id));
     const translateBtn = showTranslate ? `
       <button class="translate-btn" data-id="${escapeHtml(entry.id)}" data-text="${escapeHtml(entry.summary || '')}">🌐 翻译</button>
       <div class="translation-box" id="trans-${escapeHtml(entry.id)}" style="display:none;"></div>
     ` : '';
 
     return `
-      <article class="entry" data-id="${escapeHtml(entry.id)}">
+      <article class="entry ${isRead ? 'entry-read' : ''}" data-id="${escapeHtml(entry.id)}">
         <div class="entry-header">
-          <h2 class="entry-title"><a href="${detailUrl}">${escapeHtml(entry.title)}</a></h2>
+          <h2 class="entry-title"><a href="${detailUrl}" data-id="${escapeHtml(entry.id)}">${escapeHtml(entry.title)}</a></h2>
         </div>
         <div class="meta">
           <span>${escapeHtml(entry.person)}</span><span>·</span><span>${getRelativeTimeText()}</span>
         </div>
         <div class="summary">
-          <a href="${detailUrl}" class="summary-link">${escapeHtml(entry.summary)} <span class="read-more-tip">[查看详情 →]</span></a>
+          <a href="${detailUrl}" class="summary-link" data-id="${escapeHtml(entry.id)}">${escapeHtml(entry.summary)} <span class="read-more-tip">[查看详情 →]</span></a>
         </div>
         ${translateBtn}
         <div class="meta">${(entry.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</div>
       </article>
     `;
   }).join('');
+
+  // 点击时标记已读
+  container.querySelectorAll('a[data-id]').forEach(a => {
+    a.addEventListener('click', () => markAsRead(a.dataset.id));
+  });
 
   if (showTranslate) {
     container.querySelectorAll('.translate-btn:not([data-bound])').forEach(btn => {
@@ -212,7 +214,6 @@ function renderEntries(entries) {
 
 async function loadData(isRefresh = false) {
   const container = document.getElementById('entriesContainer');
-
   let cachedText = null;
   try { cachedText = localStorage.getItem(STORAGE_CSV_KEY); } catch (e) {}
 
@@ -221,11 +222,14 @@ async function loadData(isRefresh = false) {
     try { allParsed = parseCSV(cachedText); } catch (e) {}
   }
 
-  // 有缓存且不是刷新 → 直接秒开，不请求网络
+  // 有缓存且不是刷新 → 优先恢复上次那一批
   if (allParsed.length && !isRefresh) {
     allEntries = allParsed;
     filteredEntries = [...allEntries];
-    const batch = pickRandomBatch(filteredEntries, PAGE_SIZE);
+
+    let batch = getLastBatch(allEntries);
+    if (!batch) batch = pickRandomBatch(allEntries, PAGE_SIZE);
+    saveLastBatch(batch);
     renderEntries(batch);
 
     const doPrefetch = () => prefetchDetails(batch);
@@ -233,13 +237,11 @@ async function loadData(isRefresh = false) {
     else setTimeout(doPrefetch, 200);
 
     const sentinel = document.getElementById('loadMoreSentinel');
-    if (sentinel) {
-      sentinel.innerHTML = `<div class="page-info">已随机浏览 ${getShownIds().size} / ${allEntries.length} 条 · 下拉换一批</div>`;
-    }
+    if (sentinel) sentinel.innerHTML = `<div class="page-info">已浏览 ${getShownIds().size} / ${allEntries.length} 条 · 下拉换一批新瓜</div>`;
     return;
   }
 
-  // 只有刷新或完全没缓存时才请求
+  // 刷新或无缓存才请求
   try {
     const res = await fetch('data.csv', { cache: 'no-store' });
     if (res.ok) {
@@ -262,7 +264,8 @@ async function loadData(isRefresh = false) {
   allEntries = allParsed;
   filteredEntries = [...allEntries];
 
-  const batch = pickRandomBatch(filteredEntries, PAGE_SIZE);
+  const batch = pickRandomBatch(allEntries, PAGE_SIZE);
+  saveLastBatch(batch);
   renderEntries(batch);
 
   const doPrefetch = () => prefetchDetails(batch);
@@ -270,9 +273,7 @@ async function loadData(isRefresh = false) {
   else setTimeout(doPrefetch, 200);
 
   const sentinel = document.getElementById('loadMoreSentinel');
-  if (sentinel) {
-    sentinel.innerHTML = `<div class="page-info">已随机浏览 ${getShownIds().size} / ${allEntries.length} 条 · 下拉换一批</div>`;
-  }
+  if (sentinel) sentinel.innerHTML = `<div class="page-info">已浏览 ${getShownIds().size} / ${allEntries.length} 条 · 下拉换一批新瓜</div>`;
 }
 
 async function handleTranslateClick(e) {
@@ -281,18 +282,15 @@ async function handleTranslateClick(e) {
   const text = btn.dataset.text;
   const box = document.getElementById(`trans-${id}`);
   if (!box || !text) return;
-
   if (box.dataset.translated === '1') {
     box.style.display = box.style.display === 'none' ? 'block' : 'none';
     btn.textContent = box.style.display === 'none' ? '🌐 翻译' : '🌐 收起翻译';
     return;
   }
-
   btn.classList.add('loading');
   btn.textContent = '翻译中...';
   const translated = await translateText(text, getUserTargetLang());
   btn.classList.remove('loading');
-
   if (translated) {
     box.innerHTML = `<div class="trans-label"><span>Translated</span><span class="show-original" data-id="${id}">显示原文</span></div><div>${escapeHtml(translated)}</div>`;
     box.style.display = 'block';
@@ -321,8 +319,9 @@ function filterEntries() {
     const matchesCategory = !category || entry.category === category;
     return matchesQuery && matchesCategory;
   });
-  filteredEntries = matched;
-  renderEntries(pickRandomBatch(filteredEntries, PAGE_SIZE));
+  const batch = pickRandomBatch(matched, PAGE_SIZE);
+  saveLastBatch(batch);
+  renderEntries(batch);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -348,7 +347,7 @@ function initPullToRefresh() {
     if (pullDistance > 0) {
       indicator.classList.add('visible');
       indicator.style.transform = `translateY(${Math.min(pullDistance * 0.4, 60)}px)`;
-      indicator.querySelector('.pull-text').textContent = pullDistance > threshold ? '松开换一批' : '下拉换一批';
+      indicator.querySelector('.pull-text').textContent = pullDistance > threshold ? '松开换一批新瓜' : '下拉换一批';
     }
   }, { passive: true });
 
