@@ -5,10 +5,60 @@ const PAGE_SIZE = 20;
 
 const STORAGE_SEEN_IDS_KEY = 'ylq_seen_entry_ids_v1';
 const STORAGE_LAST_TOP_SIGNATURE_KEY = 'ylq_last_top_signature_v1';
-const STORAGE_CSV_KEY = 'ylq_data_csv_v1'; // 新增：缓存 CSV 原文
+const STORAGE_CSV_KEY = 'ylq_data_csv_v1';
 
 let latestEntryIdsSet = new Set();
 let showingOnlyNewPosts = false;
+
+// ========== 翻译相关 ==========
+const translationCache = new Map();
+
+function getUserTargetLang() {
+  const lang = (navigator.language || navigator.userLanguage || 'en').toLowerCase();
+  if (lang.startsWith('zh')) return 'zh';
+  if (lang.startsWith('ja')) return 'ja';
+  if (lang.startsWith('ko')) return 'ko';
+  return 'en';
+}
+
+async function translateText(text, targetLang = 'en') {
+  if (!text || text.trim().length === 0) return '';
+  const cacheKey = `${targetLang}::${text.slice(0, 300)}`;
+  if (translationCache.has(cacheKey)) {
+    return translationCache.get(cacheKey);
+  }
+
+  try {
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=zh-CN&tl=${targetLang}&dt=t&q=${encodeURIComponent(text)}`;
+    const res = await fetch(url);
+    const data = await res.json();
+
+    let translated = '';
+    if (Array.isArray(data) && Array.isArray(data[0])) {
+      translated = data[0].map(item => item[0]).join('');
+    }
+
+    if (translated) {
+      translationCache.set(cacheKey, translated);
+      return translated;
+    }
+  } catch (e) {
+    console.warn('Google translate failed:', e);
+  }
+
+  try {
+    const mmUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0, 500))}&langpair=zh-CN|${targetLang}`;
+    const mmRes = await fetch(mmUrl);
+    const mmData = await mmRes.json();
+    if (mmData?.responseData?.translatedText) {
+      const result = mmData.responseData.translatedText;
+      translationCache.set(cacheKey, result);
+      return result;
+    }
+  } catch (e) {}
+
+  return null;
+}
 
 function parseCSV(text) {
   const cleanText = text.replace(/^\uFEFF/, '');
@@ -235,12 +285,9 @@ async function loadData() {
     const res = await fetch('data.csv', { cache: 'no-store' });
     const text = await res.text();
     
-    // 缓存到 sessionStorage，供详情页秒开使用
     try {
       sessionStorage.setItem(STORAGE_CSV_KEY, text);
-    } catch (e) {
-      // 存储空间不足时忽略
-    }
+    } catch (e) {}
 
     const parsed = parseCSV(text);
     allEntries = shuffleArray(parsed);
@@ -277,10 +324,21 @@ function renderEntries(entries) {
     return;
   }
 
+  const targetLang = getUserTargetLang();
+  const showTranslate = targetLang !== 'zh';
+
   container.innerHTML = entries.map(entry => {
     const detailUrl = `detail.html?id=${encodeURIComponent(entry.id)}`;
     const updatedText = getUpdatedText(entry);
     const isFresh = latestEntryIdsSet.has(getEntryUniqueKey(entry));
+
+    const translateBtn = showTranslate ? `
+      <button class="translate-btn" data-id="${escapeHtml(entry.id)}" data-text="${escapeHtml(entry.summary || '')}">
+        🌐 翻译
+      </button>
+      <div class="translation-box" id="trans-${escapeHtml(entry.id)}" style="display:none;"></div>
+    ` : '';
+
     return `
       <article class="entry ${isFresh ? 'entry-new' : ''}" data-id="${escapeHtml(entry.id)}">
         <div class="entry-header">
@@ -298,12 +356,62 @@ function renderEntries(entries) {
             ${escapeHtml(entry.summary)} <span class="read-more-tip">[查看详情 →]</span>
           </a>
         </div>
+        ${translateBtn}
         <div class="meta">
           ${(entry.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')}
         </div>
       </article>
     `;
   }).join('');
+
+  if (showTranslate) {
+    container.querySelectorAll('.translate-btn').forEach(btn => {
+      btn.addEventListener('click', handleTranslateClick);
+    });
+  }
+}
+
+async function handleTranslateClick(e) {
+  const btn = e.currentTarget;
+  const id = btn.dataset.id;
+  const text = btn.dataset.text;
+  const box = document.getElementById(`trans-${id}`);
+  if (!box || !text) return;
+
+  if (box.dataset.translated === '1') {
+    box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    btn.textContent = box.style.display === 'none' ? '🌐 翻译' : '🌐 收起翻译';
+    return;
+  }
+
+  btn.classList.add('loading');
+  btn.textContent = '翻译中...';
+
+  const targetLang = getUserTargetLang();
+  const translated = await translateText(text, targetLang);
+
+  btn.classList.remove('loading');
+
+  if (translated) {
+    box.innerHTML = `
+      <div class="trans-label">
+        <span>Translated from Chinese</span>
+        <span class="show-original" data-id="${id}">显示原文</span>
+      </div>
+      <div>${escapeHtml(translated)}</div>
+    `;
+    box.style.display = 'block';
+    box.dataset.translated = '1';
+    btn.textContent = '🌐 收起翻译';
+
+    box.querySelector('.show-original')?.addEventListener('click', () => {
+      box.style.display = 'none';
+      btn.textContent = '🌐 翻译';
+    });
+  } else {
+    btn.textContent = '翻译失败，请重试';
+    setTimeout(() => { btn.textContent = '🌐 翻译'; }, 2000);
+  }
 }
 
 function renderPagination(totalPages) {
@@ -418,63 +526,44 @@ function initPullToRefresh() {
     const currentY = e.touches[0].clientY;
     pullDistance = Math.max(0, currentY - startY);
 
-    if (pullDistance > 0 && window.scrollY <= 5) {
-      e.preventDefault();
-      const progress = Math.min(pullDistance / threshold, 1);
-      indicator.style.transform = `translateY(${Math.min(pullDistance * 0.45, 70)}px)`;
-      indicator.style.opacity = progress;
+    if (pullDistance > 0) {
       indicator.classList.add('visible');
-
-      const textEl = indicator.querySelector('.pull-text');
-      if (textEl) {
-        textEl.textContent = pullDistance > threshold ? '松手刷新顺序' : '下拉刷新顺序';
-      }
+      indicator.style.transform = `translateY(${Math.min(pullDistance * 0.4, 60)}px)`;
+      indicator.querySelector('.pull-text').textContent = pullDistance > threshold ? '松开刷新' : '下拉刷新';
     }
-  }, { passive: false });
+  }, { passive: true });
 
-  document.addEventListener('touchend', () => {
+  document.addEventListener('touchend', async () => {
     if (!isPulling) return;
     isPulling = false;
 
     if (pullDistance > threshold) {
-      const textEl = indicator.querySelector('.pull-text');
-      if (textEl) textEl.textContent = '正在刷新...';
-
-      setTimeout(() => {
-        allEntries = shuffleArray(allEntries);
-        filteredEntries = [...allEntries];
-        currentPage = 1;
-        showingOnlyNewPosts = false;
-        bannerHideOrReset();
-        renderCurrentPage();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-
-        indicator.classList.remove('visible');
-        indicator.style.transform = '';
-        indicator.style.opacity = '0';
-      }, 350);
-    } else {
-      indicator.classList.remove('visible');
-      indicator.style.transform = '';
-      indicator.style.opacity = '0';
+      indicator.querySelector('.pull-text').textContent = '刷新中...';
+      await loadData();
     }
+
+    indicator.classList.remove('visible');
+    indicator.style.transform = '';
     pullDistance = 0;
   });
 }
 
-const newPostsBannerEl = document.getElementById('newPostsBanner');
-if (newPostsBannerEl) {
-  newPostsBannerEl.addEventListener('click', handleNewPostsBannerClick);
-  newPostsBannerEl.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      handleNewPostsBannerClick();
-    }
-  });
-}
+document.addEventListener('DOMContentLoaded', () => {
+  loadData();
 
-document.getElementById('searchInput').addEventListener('input', filterEntries);
-document.getElementById('categoryFilter').addEventListener('change', filterEntries);
+  const searchInput = document.getElementById('searchInput');
+  const categoryFilter = document.getElementById('categoryFilter');
+  const newPostsBanner = document.getElementById('newPostsBanner');
 
-loadData();
-initPullToRefresh();
+  if (searchInput) {
+    searchInput.addEventListener('input', filterEntries);
+  }
+  if (categoryFilter) {
+    categoryFilter.addEventListener('change', filterEntries);
+  }
+  if (newPostsBanner) {
+    newPostsBanner.addEventListener('click', handleNewPostsBannerClick);
+  }
+
+  initPullToRefresh();
+});
