@@ -151,24 +151,6 @@ function shuffleArray(array) {
   return arr;
 }
 
-function sortEntriesNewestFirst(entries) {
-  return [...entries].sort((a, b) => {
-    const tsA = parseEntryTimestamp(a);
-    const tsB = parseEntryTimestamp(b);
-
-    if (tsA !== null && tsB !== null && tsA !== tsB) {
-      return tsB - tsA;
-    }
-    if (tsA !== null && tsB === null) {
-      return -1;
-    }
-    if (tsA === null && tsB !== null) {
-      return 1;
-    }
-    return (b._rowIndex || 0) - (a._rowIndex || 0);
-  });
-}
-
 function getEntryUniqueKey(entry) {
   const idPart = String(entry.id || '').trim();
   const datePart = getRawDateValue(entry);
@@ -280,30 +262,51 @@ function bannerHideOrReset() {
   }
 }
 
+// ========== 缓存优先加载 ==========
+function renderFromData(entries) {
+  allEntries = entries;
+  filteredEntries = [...allEntries];
+  detectAndRenderNewPostsBanner();
+  resetAndRenderFeed();
+  initInfiniteScroll();
+}
+
 async function loadData() {
+  // 1. 先尝试用缓存秒开
+  let cachedText = null;
+  try {
+    cachedText = sessionStorage.getItem(STORAGE_CSV_KEY);
+  } catch (e) {}
+
+  if (cachedText) {
+    const cachedEntries = shuffleArray(parseCSV(cachedText));
+    renderFromData(cachedEntries);
+  }
+
+  // 2. 后台拉最新数据
   try {
     const res = await fetch('data.csv', { cache: 'no-store' });
     const text = await res.text();
-    
+
     try {
       sessionStorage.setItem(STORAGE_CSV_KEY, text);
     } catch (e) {}
 
-    const parsed = parseCSV(text);
-    allEntries = shuffleArray(parsed);
-    filteredEntries = [...allEntries];
+    const freshEntries = shuffleArray(parseCSV(text));
 
-    detectAndRenderNewPostsBanner();
-    resetAndRenderFeed();
-    initInfiniteScroll();
+    // 如果和缓存不一样，或者之前没有缓存，就更新
+    if (!cachedText || text !== cachedText) {
+      renderFromData(freshEntries);
+    }
   } catch (e) {
-    document.getElementById('entriesContainer').innerHTML =
-      '<div class="no-results">数据加载失败，请检查 data.csv 文件</div>';
+    if (!cachedText) {
+      document.getElementById('entriesContainer').innerHTML =
+        '<div class="no-results">数据加载失败，请检查 data.csv 文件</div>';
+    }
   }
 }
 
 // ========== 无限滚动 ==========
-
 function resetAndRenderFeed() {
   displayedCount = 0;
   isLoadingMore = false;
@@ -484,10 +487,10 @@ function filterEntries() {
 function escapeHtml(str) {
   if (!str) return '';
   return String(str)
-    .replace(/&/g, '&')
-    .replace(/</g, '<')
-    .replace(/>/g, '>')
-    .replace(/"/g, '"');
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 function initPullToRefresh() {
