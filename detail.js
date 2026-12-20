@@ -19,12 +19,14 @@ function setNavLink(el, targetEntry) {
   }
   el.classList.remove('disabled');
   el.setAttribute('href', `detail.html?id=${encodeURIComponent(targetEntry.id)}`);
-  if (titleSpan) titleSpan.textContent = (targetEntry.title || '').slice(0, 30);
+  if (titleSpan) titleSpan.textContent = (targetEntry.title || '').slice(0, 28);
 }
 
-function renderDetail(entry) {
+function renderDetail(entry, allEntries = []) {
   const container = document.getElementById('detailContent');
   const titleEl = document.getElementById('pageTitle');
+  const prevEl = document.getElementById('prevPost');
+  const nextEl = document.getElementById('nextPost');
 
   titleEl.textContent = entry.title || '无标题';
   document.title = (entry.title || '详情') + ' · 娱乐圈吃🍉🍉';
@@ -45,6 +47,13 @@ function renderDetail(entry) {
       ${(entry.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')}
     </div>
   `;
+
+  // 简单上下条导航（基于缓存或传入列表）
+  if (allEntries.length) {
+    const idx = allEntries.findIndex(e => String(e.id) === String(entry.id));
+    setNavLink(prevEl, idx > 0 ? allEntries[idx - 1] : null);
+    setNavLink(nextEl, idx < allEntries.length - 1 ? allEntries[idx + 1] : null);
+  }
 }
 
 function parseCSV(text) {
@@ -89,16 +98,16 @@ async function loadDetail() {
     return;
   }
 
-  // 优先从缓存读取，秒开
+  // 优先缓存秒开
   try {
     const cache = JSON.parse(localStorage.getItem('ylq_detail_cache') || '{}');
     if (cache[id]) {
       renderDetail(cache[id]);
-      return; // 有缓存直接返回，不再等待网络
+      // 后台预加载上下条（如果有）
+      return;
     }
   } catch (e) {}
 
-  // 缓存没有才去请求
   titleEl.textContent = '加载中...';
   container.innerHTML = '<div class="no-results">正在加载...</div>';
 
@@ -114,14 +123,13 @@ async function loadDetail() {
       return;
     }
 
-    // 顺便把这条写入缓存
     try {
       const cache = JSON.parse(localStorage.getItem('ylq_detail_cache') || '{}');
       cache[String(entry.id)] = entry;
       localStorage.setItem('ylq_detail_cache', JSON.stringify(cache));
     } catch (e) {}
 
-    renderDetail(entry);
+    renderDetail(entry, entries);
   } catch (e) {
     container.innerHTML = '<div class="no-results">加载失败，请检查网络</div>';
   }
