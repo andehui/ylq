@@ -173,6 +173,15 @@ function markPullHintSeen() {
   try { localStorage.setItem(STORAGE_PULL_HINT_SEEN, '1'); } catch (e) {}
 }
 
+function isBackForwardNavigation() {
+  try {
+    const nav = performance.getEntriesByType('navigation')[0];
+    return nav && nav.type === 'back_forward';
+  } catch (e) {
+    return false;
+  }
+}
+
 function renderEntries(entries) {
   const container = document.getElementById('entriesContainer');
   if (!entries.length) {
@@ -231,7 +240,7 @@ function renderEntries(entries) {
   }
 }
 
-async function loadData(isRefresh = false) {
+async function loadData(forceNew = false) {
   const container = document.getElementById('entriesContainer');
   let cachedText = null;
   try { cachedText = localStorage.getItem(STORAGE_CSV_KEY); } catch (e) {}
@@ -241,12 +250,19 @@ async function loadData(isRefresh = false) {
     try { allParsed = parseCSV(cachedText); } catch (e) {}
   }
 
-  if (allParsed.length && !isRefresh) {
+  // 有缓存时先用缓存秒开
+  if (allParsed.length) {
     allEntries = allParsed;
     filteredEntries = [...allEntries];
 
-    let batch = getLastBatch(allEntries);
-    if (!batch) batch = pickRandomBatch(allEntries, PAGE_SIZE);
+    let batch = null;
+    // 只有从详情页返回时才恢复旧批次
+    if (!forceNew && isBackForwardNavigation()) {
+      batch = getLastBatch(allEntries);
+    }
+    if (!batch) {
+      batch = pickRandomBatch(allEntries, PAGE_SIZE);
+    }
     saveLastBatch(batch);
     renderEntries(batch);
 
@@ -256,22 +272,39 @@ async function loadData(isRefresh = false) {
 
     const sentinel = document.getElementById('loadMoreSentinel');
     if (sentinel) sentinel.innerHTML = `<div class="page-info">已浏览 ${getShownIds().size} / ${allEntries.length} 条</div>`;
+
+    // 如果是强制刷新，后台再拉一次最新数据
+    if (forceNew) {
+      try {
+        const res = await fetch('data.csv', { cache: 'no-store' });
+        if (res.ok) {
+          const text = await res.text();
+          if (text !== cachedText) {
+            try { localStorage.setItem(STORAGE_CSV_KEY, text); } catch (e) {}
+            allParsed = parseCSV(text);
+            allEntries = allParsed;
+            filteredEntries = [...allEntries];
+            clearShownIds();
+            const newBatch = pickRandomBatch(allEntries, PAGE_SIZE);
+            saveLastBatch(newBatch);
+            renderEntries(newBatch);
+            if (sentinel) sentinel.innerHTML = `<div class="page-info">已浏览 ${getShownIds().size} / ${allEntries.length} 条</div>`;
+          }
+        }
+      } catch (e) {}
+    }
     return;
   }
 
+  // 没有缓存时才请求
   try {
     const res = await fetch('data.csv', { cache: 'no-store' });
     if (res.ok) {
       const text = await res.text();
       try { localStorage.setItem(STORAGE_CSV_KEY, text); } catch (e) {}
       allParsed = parseCSV(text);
-      if (isRefresh) clearShownIds();
     }
-  } catch (e) {
-    if (!allParsed.length && cachedText) {
-      try { allParsed = parseCSV(cachedText); } catch (e2) {}
-    }
-  }
+  } catch (e) {}
 
   if (!allParsed.length) {
     container.innerHTML = '<div class="no-results">数据加载失败，请检查网络</div>';
@@ -400,7 +433,6 @@ function initPullToRefresh() {
   let hintShown = false;
   const threshold = 90;
 
-  // 用户往下翻超过一定距离才显示一次悬浮提示
   window.addEventListener('scroll', () => {
     if (hintShown || hasSeenPullHint()) return;
     if (window.scrollY > 500) {
