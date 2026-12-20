@@ -1,7 +1,9 @@
 let allEntries = [];
 let filteredEntries = [];
-let currentPage = 1;
-const PAGE_SIZE = 20;
+let displayedCount = 0;
+const BATCH_SIZE = 20;
+let isLoadingMore = false;
+let observer = null;
 
 const STORAGE_SEEN_IDS_KEY = 'ylq_seen_entry_ids_v1';
 const STORAGE_LAST_TOP_SIGNATURE_KEY = 'ylq_last_top_signature_v1';
@@ -257,18 +259,16 @@ function handleNewPostsBannerClick() {
     document.getElementById('categoryFilter').value = '';
 
     filteredEntries = newItems.length > 0 ? [...newItems] : [...allEntries];
-    currentPage = 1;
     saveSeenKeys(allEntries);
     renderNewPostsBannerState(newItems.length, true);
-    renderCurrentPage();
+    resetAndRenderFeed();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   } else {
     showingOnlyNewPosts = false;
     latestEntryIdsSet.clear();
     filteredEntries = [...allEntries];
-    currentPage = 1;
     bannerHideOrReset();
-    renderCurrentPage();
+    resetAndRenderFeed();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 }
@@ -295,40 +295,69 @@ async function loadData() {
     filteredEntries = [...allEntries];
 
     detectAndRenderNewPostsBanner();
-
-    const params = new URLSearchParams(window.location.search);
-    const pageParam = parseInt(params.get('page'), 10);
-    currentPage = (!isNaN(pageParam) && pageParam > 0) ? pageParam : 1;
-    renderCurrentPage();
+    resetAndRenderFeed();
+    initInfiniteScroll();
   } catch (e) {
     document.getElementById('entriesContainer').innerHTML =
       '<div class="no-results">数据加载失败，请检查 data.csv 文件</div>';
   }
 }
 
-function renderCurrentPage() {
-  const totalPages = Math.max(1, Math.ceil(filteredEntries.length / PAGE_SIZE));
-  if (currentPage > totalPages) currentPage = totalPages;
-  if (currentPage < 1) currentPage = 1;
+// ========== 无限滚动核心逻辑 ==========
 
-  const startIdx = (currentPage - 1) * PAGE_SIZE;
-  const pageItems = filteredEntries.slice(startIdx, startIdx + PAGE_SIZE);
+function resetAndRenderFeed() {
+  displayedCount = 0;
+  isLoadingMore = false;
+  const container = document.getElementById('entriesContainer');
+  if (container) container.innerHTML = '';
 
-  renderEntries(pageItems);
-  renderPagination(totalPages);
+  const sentinel = document.getElementById('loadMoreSentinel');
+  if (sentinel) {
+    sentinel.style.display = '';
+    sentinel.textContent = '';
+  }
+
+  loadMoreEntries();
 }
 
-function renderEntries(entries) {
-  const container = document.getElementById('entriesContainer');
-  if (!entries.length) {
-    container.innerHTML = '<div class="no-results">没有找到匹配的内容</div>';
+function loadMoreEntries() {
+  if (isLoadingMore) return;
+  if (displayedCount >= filteredEntries.length) {
+    updateSentinelText();
     return;
   }
+
+  isLoadingMore = true;
+
+  const nextBatch = filteredEntries.slice(displayedCount, displayedCount + BATCH_SIZE);
+  appendEntries(nextBatch);
+  displayedCount += nextBatch.length;
+
+  isLoadingMore = false;
+  updateSentinelText();
+}
+
+function updateSentinelText() {
+  const sentinel = document.getElementById('loadMoreSentinel');
+  if (!sentinel) return;
+
+  if (displayedCount >= filteredEntries.length) {
+    sentinel.textContent = filteredEntries.length > 0 ? '—— 已经到底了 ——' : '';
+  } else {
+    sentinel.textContent = '加载中...';
+  }
+}
+
+function appendEntries(entries) {
+  if (!entries.length) return;
+
+  const container = document.getElementById('entriesContainer');
+  if (!container) return;
 
   const targetLang = getUserTargetLang();
   const showTranslate = targetLang !== 'zh';
 
-  container.innerHTML = entries.map(entry => {
+  const html = entries.map(entry => {
     const detailUrl = `detail.html?id=${encodeURIComponent(entry.id)}`;
     const isFresh = latestEntryIdsSet.has(getEntryUniqueKey(entry));
 
@@ -365,11 +394,34 @@ function renderEntries(entries) {
     `;
   }).join('');
 
+  container.insertAdjacentHTML('beforeend', html);
+
+  // 给新加的翻译按钮绑定事件
   if (showTranslate) {
     container.querySelectorAll('.translate-btn').forEach(btn => {
-      btn.addEventListener('click', handleTranslateClick);
+      if (!btn.dataset.bound) {
+        btn.dataset.bound = '1';
+        btn.addEventListener('click', handleTranslateClick);
+      }
     });
   }
+}
+
+function initInfiniteScroll() {
+  const sentinel = document.getElementById('loadMoreSentinel');
+  if (!sentinel) return;
+
+  if (observer) observer.disconnect();
+
+  observer = new IntersectionObserver((entries) => {
+    if (entries[0].isIntersecting && !isLoadingMore) {
+      loadMoreEntries();
+    }
+  }, {
+    rootMargin: '300px'
+  });
+
+  observer.observe(sentinel);
 }
 
 async function handleTranslateClick(e) {
@@ -415,60 +467,6 @@ async function handleTranslateClick(e) {
   }
 }
 
-function renderPagination(totalPages) {
-  const paginationEl = document.getElementById('paginationContainer');
-  if (!filteredEntries.length || totalPages <= 1) {
-    paginationEl.innerHTML = filteredEntries.length
-      ? `<div class="page-info">共 ${filteredEntries.length} 条记录</div>`
-      : '';
-    return;
-  }
-
-  let buttonsHtml = '';
-
-  buttonsHtml += `<button class="page-btn" ${currentPage === 1 ? 'disabled' : ''} data-page="${currentPage - 1}">上一页</button>`;
-
-  for (let p = 1; p <= totalPages; p++) {
-    if (
-      p === 1 ||
-      p === totalPages ||
-      (p >= currentPage - 2 && p <= currentPage + 2)
-    ) {
-      buttonsHtml += `<button class="page-btn ${p === currentPage ? 'active' : ''}" data-page="${p}">${p}</button>`;
-    } else if (
-      (p === currentPage - 3 && currentPage > 4) ||
-      (p === currentPage + 3 && currentPage < totalPages - 3)
-    ) {
-      buttonsHtml += `<span class="page-ellipsis">...</span>`;
-    }
-  }
-
-  buttonsHtml += `<button class="page-btn" ${currentPage === totalPages ? 'disabled' : ''} data-page="${currentPage + 1}">下一页</button>`;
-
-  paginationEl.innerHTML = `
-    <div class="page-info">第 ${currentPage} / ${totalPages} 页 · 共 ${filteredEntries.length} 条</div>
-    <div class="page-buttons">${buttonsHtml}</div>
-  `;
-
-  paginationEl.querySelectorAll('.page-btn[data-page]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const page = parseInt(btn.dataset.page, 10);
-      if (page && page !== currentPage) {
-        currentPage = page;
-        const url = new URL(window.location);
-        if (page > 1) {
-          url.searchParams.set('page', page);
-        } else {
-          url.searchParams.delete('page');
-        }
-        window.history.pushState({}, '', url);
-        renderCurrentPage();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
-    });
-  });
-}
-
 function filterEntries() {
   showingOnlyNewPosts = false;
   const query = document.getElementById('searchInput').value.toLowerCase().trim();
@@ -488,20 +486,16 @@ function filterEntries() {
   });
 
   filteredEntries = matched;
-  currentPage = 1;
-  const url = new URL(window.location);
-  url.searchParams.delete('page');
-  window.history.replaceState({}, '', url);
-  renderCurrentPage();
+  resetAndRenderFeed();
 }
 
 function escapeHtml(str) {
   if (!str) return '';
   return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/&/g, '&')
+    .replace(/</g, '<')
+    .replace(/>/g, '>')
+    .replace(/"/g, '"');
 }
 
 function initPullToRefresh() {
