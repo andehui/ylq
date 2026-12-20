@@ -1,94 +1,130 @@
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function getUpdatedText(entry) {
+  const raw = (entry.updated || entry.update || entry.updated_at || entry.date || '').trim();
+  return raw ? `更新 ${escapeHtml(raw)}` : '';
+}
+
+function setNavLink(el, targetEntry) {
+  if (!el) return;
+  const titleSpan = el.querySelector('.nav-title');
+  if (!targetEntry) {
+    el.classList.add('disabled');
+    el.setAttribute('href', 'javascript:void(0)');
+    if (titleSpan) titleSpan.textContent = '没有更多了';
+    return;
+  }
+  el.classList.remove('disabled');
+  el.setAttribute('href', `detail.html?id=${encodeURIComponent(targetEntry.id)}`);
+  if (titleSpan) titleSpan.textContent = (targetEntry.title || '').slice(0, 30);
+}
+
+function renderDetail(entry) {
+  const container = document.getElementById('detailContent');
+  const titleEl = document.getElementById('pageTitle');
+
+  titleEl.textContent = entry.title || '无标题';
+  document.title = (entry.title || '详情') + ' · 娱乐圈吃🍉🍉';
+
+  const updatedText = getUpdatedText(entry);
+  const updatedHtml = updatedText ? `<span>·</span><span>${updatedText}</span>` : '';
+  const categoryHtml = entry.category ? `<span>·</span><span>${escapeHtml(entry.category)}</span>` : '';
+
+  container.innerHTML = `
+    <div class="detail-meta">
+      <span>${escapeHtml(entry.person || '')}</span>
+      ${categoryHtml}
+      ${updatedHtml}
+    </div>
+    <div class="detail-summary">${escapeHtml(entry.summary || '')}</div>
+    <div class="detail-content">${escapeHtml(entry.content || '').replace(/\n/g, '<br>')}</div>
+    <div class="detail-tags">
+      ${(entry.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')}
+    </div>
+  `;
+}
+
+function parseCSV(text) {
+  const cleanText = text.replace(/^\uFEFF/, '');
+  const records = [];
+  let row = [], current = '', inQuotes = false;
+  for (let i = 0; i < cleanText.length; i++) {
+    const c = cleanText[i];
+    if (c === '"') {
+      if (inQuotes && cleanText[i + 1] === '"') { current += '"'; i++; }
+      else inQuotes = !inQuotes;
+    } else if (c === ',' && !inQuotes) {
+      row.push(current); current = '';
+    } else if ((c === '\n' || c === '\r') && !inQuotes) {
+      if (c === '\r' && cleanText[i + 1] === '\n') i++;
+      row.push(current);
+      if (row.some(cell => cell.trim() !== '')) records.push(row);
+      row = []; current = '';
+    } else current += c;
+  }
+  if (current || row.length) { row.push(current); if (row.some(c => c.trim())) records.push(row); }
+  if (records.length < 2) return [];
+  const headers = records[0].map(h => h.trim());
+  return records.slice(1).map(r => {
+    if (r.length < headers.length) return null;
+    const obj = {};
+    headers.forEach((h, idx) => obj[h] = (r[idx] || '').trim());
+    obj.sources = obj.sources ? obj.sources.split('|').map(s => s.trim()).filter(Boolean) : [];
+    obj.tags = obj.tags ? obj.tags.split('|').map(s => s.trim()).filter(Boolean) : [];
+    return obj;
+  }).filter(Boolean);
+}
+
 async function loadDetail() {
   const params = new URLSearchParams(window.location.search);
   const id = params.get('id');
   const container = document.getElementById('detailContent');
   const titleEl = document.getElementById('pageTitle');
-  const prevEl = document.getElementById('prevPost');
-  const nextEl = document.getElementById('nextPost');
-
-  setNavLink(prevEl, null);
-  setNavLink(nextEl, null);
 
   if (!id) {
     container.innerHTML = '<div class="no-results">未指定内容 ID</div>';
     return;
   }
 
-  // 优先用缓存
-  let cachedText = null;
+  // 优先从缓存读取，秒开
   try {
-    cachedText = localStorage.getItem('ylq_data_csv_v1') || sessionStorage.getItem('ylq_data_csv_v1');
+    const cache = JSON.parse(localStorage.getItem('ylq_detail_cache') || '{}');
+    if (cache[id]) {
+      renderDetail(cache[id]);
+      return; // 有缓存直接返回，不再等待网络
+    }
   } catch (e) {}
 
-  let entries = [];
-  if (cachedText) {
-    try {
-      entries = parseCSV(cachedText);
-    } catch (e) {}
-  }
+  // 缓存没有才去请求
+  titleEl.textContent = '加载中...';
+  container.innerHTML = '<div class="no-results">正在加载...</div>';
 
-  // 如果缓存里已经有这条内容，先渲染出来
-  let rendered = false;
-  if (entries.length) {
-    const currentIndex = entries.findIndex(e => String(e.id) === String(id));
-    if (currentIndex !== -1) {
-      renderDetailContent(entries, currentIndex, id, container, titleEl, prevEl, nextEl);
-      rendered = true;
-    }
-  }
-
-  // 后台再拉最新数据
   try {
     const res = await fetch('data.csv');
     const text = await res.text();
-    try {
-      localStorage.setItem('ylq_data_csv_v1', text);
-      sessionStorage.setItem('ylq_data_csv_v1', text);
-    } catch (e) {}
+    const entries = parseCSV(text);
+    const entry = entries.find(e => String(e.id) === String(id));
 
-    const freshEntries = parseCSV(text);
-    const currentIndex = freshEntries.findIndex(e => String(e.id) === String(id));
-
-    if (currentIndex === -1) {
-      if (!rendered) {
-        container.innerHTML = '<div class="no-results">未找到该条目</div>';
-        titleEl.textContent = '未找到';
-      }
+    if (!entry) {
+      container.innerHTML = '<div class="no-results">未找到该条目</div>';
+      titleEl.textContent = '未找到';
       return;
     }
 
-    // 如果之前没渲染过，或者数据有更新，再渲染一次
-    if (!rendered || text !== cachedText) {
-      renderDetailContent(freshEntries, currentIndex, id, container, titleEl, prevEl, nextEl);
-    }
+    // 顺便把这条写入缓存
+    try {
+      const cache = JSON.parse(localStorage.getItem('ylq_detail_cache') || '{}');
+      cache[String(entry.id)] = entry;
+      localStorage.setItem('ylq_detail_cache', JSON.stringify(cache));
+    } catch (e) {}
+
+    renderDetail(entry);
   } catch (e) {
-    if (!rendered) {
-      container.innerHTML = '<div class="no-results">加载失败，请检查网络</div>';
-    }
+    container.innerHTML = '<div class="no-results">加载失败，请检查网络</div>';
   }
 }
 
-// 把原来渲染详情的逻辑抽成一个函数（方便缓存和刷新复用）
-function renderDetailContent(entries, currentIndex, id, container, titleEl, prevEl, nextEl) {
-  const entry = entries[currentIndex];
-  const prevEntry = currentIndex > 0 ? entries[currentIndex - 1] : null;
-  const nextEntry = currentIndex < entries.length - 1 ? entries[currentIndex + 1] : null;
-
-  setNavLink(prevEl, prevEntry, '上一条内容');
-  setNavLink(nextEl, nextEntry, '下一条内容');
-
-  titleEl.textContent = entry.title || '无标题';
-  document.title = (entry.title || '详情') + ' · 娱乐圈吃🍉🍉';
-
-  // ===== 下面是你原来的渲染 HTML 代码，直接复制过来即可 =====
-  const updatedText = getUpdatedText(entry);
-  const updatedHtml = updatedText ? `<span>·</span><span>${updatedText}</span>` : '';
-  const categoryHtml = entry.category ? `<span>·</span><span>${escapeHtml(entry.category)}</span>` : '';
-
-  const targetLang = getUserTargetLang();
-  const showTranslate = targetLang !== 'zh';
-  const fullText = ((entry.summary || '') + '\n\n' + (entry.content || '')).trim();
-
-  // 这里继续写你原来 detail.js 里生成内容 HTML 的那段代码
-  // （从 container.innerHTML = ... 开始的部分）
-}
+loadDetail();
