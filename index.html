@@ -34,14 +34,15 @@
 
   <main>
     <div id="topAdPlaceholder" class="ad-slot ad-slot-top">
-    
+    </div>
 
     <!-- 类似 X 的“显示更多新帖子”提示条 -->
     <div id="newPostsBanner" class="new-posts-banner" style="display: none;" role="button" tabindex="0"></div>
 
     <div id="entriesContainer" class="entries"></div>
 
-    <div id="paginationContainer" class="pagination"></div>
+    <!-- 无限滚动哨兵 -->
+    <div id="loadMoreSentinel" style="height:80px;display:flex;align-items:center;justify-content:center;color:#666;font-size:0.9rem;"></div>
 
     <div id="adPlaceholder" class="ad-slot">
       <!-- 劣迹艺人呀 -->
