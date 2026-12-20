@@ -83,6 +83,56 @@ function setNavLink(el, targetEntry, fallbackLabel) {
   }
 }
 
+// ========== 翻译相关 ==========
+const detailTranslationCache = new Map();
+
+function getUserTargetLang() {
+  const lang = (navigator.language || navigator.userLanguage || 'en').toLowerCase();
+  if (lang.startsWith('zh')) return 'zh';
+  if (lang.startsWith('ja')) return 'ja';
+  if (lang.startsWith('ko')) return 'ko';
+  return 'en';
+}
+
+async function translateText(text, targetLang = 'en') {
+  if (!text || text.trim().length === 0) return '';
+  const cacheKey = `${targetLang}::${text.slice(0, 300)}`;
+  if (detailTranslationCache.has(cacheKey)) {
+    return detailTranslationCache.get(cacheKey);
+  }
+
+  try {
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=zh-CN&tl=${targetLang}&dt=t&q=${encodeURIComponent(text)}`;
+    const res = await fetch(url);
+    const data = await res.json();
+
+    let translated = '';
+    if (Array.isArray(data) && Array.isArray(data[0])) {
+      translated = data[0].map(item => item[0]).join('');
+    }
+
+    if (translated) {
+      detailTranslationCache.set(cacheKey, translated);
+      return translated;
+    }
+  } catch (e) {
+    console.warn('Google translate failed:', e);
+  }
+
+  try {
+    const mmUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0, 500))}&langpair=zh-CN|${targetLang}`;
+    const mmRes = await fetch(mmUrl);
+    const mmData = await mmRes.json();
+    if (mmData?.responseData?.translatedText) {
+      const result = mmData.responseData.translatedText;
+      detailTranslationCache.set(cacheKey, result);
+      return result;
+    }
+  } catch (e) {}
+
+  return null;
+}
+
 async function loadDetail() {
   const params = new URLSearchParams(window.location.search);
   const id = params.get('id');
@@ -125,6 +175,10 @@ async function loadDetail() {
     const updatedHtml = updatedText ? `<span>·</span><span>${updatedText}</span>` : '';
     const categoryHtml = entry.category ? `<span>·</span><span>${escapeHtml(entry.category)}</span>` : '';
 
+    const targetLang = getUserTargetLang();
+    const showTranslate = targetLang !== 'zh';
+    const fullText = ((entry.summary || '') + '\n\n' + (entry.content || '')).trim();
+
     container.innerHTML = `
       <div class="meta">
         <span>${escapeHtml(entry.person || '未知人物')}</span>
@@ -133,6 +187,12 @@ async function loadDetail() {
       </div>
       <div class="summary">${escapeHtml(entry.summary)}</div>
       <div class="content">${escapeHtml(entry.content)}</div>
+      ${showTranslate ? `
+        <button class="translate-btn" id="detailTranslateBtn" data-text="${escapeHtml(fullText)}">
+          🌐 翻译整篇
+        </button>
+        <div class="translation-box" id="detailTranslation" style="display:none;"></div>
+      ` : ''}
       <div class="meta" style="margin-top:1.5rem;">
         ${(entry.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')}
       </div>
@@ -140,6 +200,49 @@ async function loadDetail() {
         <strong>来源：</strong>${(entry.sources || []).map(s => escapeHtml(s)).join(' · ')}
       </div>
     `;
+
+    if (showTranslate) {
+      const btn = document.getElementById('detailTranslateBtn');
+      btn?.addEventListener('click', async function() {
+        const box = document.getElementById('detailTranslation');
+        const text = this.dataset.text;
+        if (!text || !box) return;
+
+        if (box.dataset.translated === '1') {
+          box.style.display = box.style.display === 'none' ? 'block' : 'none';
+          this.textContent = box.style.display === 'none' ? '🌐 翻译整篇' : '🌐 收起翻译';
+          return;
+        }
+
+        this.classList.add('loading');
+        this.textContent = '翻译中...';
+
+        const translated = await translateText(text, targetLang);
+
+        this.classList.remove('loading');
+
+        if (translated) {
+          box.innerHTML = `
+            <div class="trans-label">
+              <span>Translated from Chinese</span>
+              <span class="show-original" id="detailShowOriginal">显示原文</span>
+            </div>
+            <div style="white-space: pre-wrap;">${escapeHtml(translated)}</div>
+          `;
+          box.style.display = 'block';
+          box.dataset.translated = '1';
+          this.textContent = '🌐 收起翻译';
+
+          document.getElementById('detailShowOriginal')?.addEventListener('click', () => {
+            box.style.display = 'none';
+            this.textContent = '🌐 翻译整篇';
+          });
+        } else {
+          this.textContent = '翻译失败，请重试';
+          setTimeout(() => { this.textContent = '🌐 翻译整篇'; }, 2000);
+        }
+      });
+    }
   } catch (e) {
     container.innerHTML = '<div class="no-results">数据加载失败</div>';
   }
