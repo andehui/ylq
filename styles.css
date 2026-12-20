@@ -526,3 +526,65 @@ footer {
 .pull-refresh.visible .pull-icon {
   transform: rotate(180deg);
 }
+
+
+
+
+
+
+
+/* ========== 翻译按钮与翻译区域 ========== */
+.translate-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 0.6rem;
+  padding: 4px 12px;
+  font-size: 0.85rem;
+  color: #1d9bf0;
+  background: transparent;
+  border: 1px solid #333;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.translate-btn:hover {
+  background: rgba(29, 155, 240, 0.12);
+  border-color: #1d9bf0;
+}
+
+.translate-btn.loading {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.translation-box {
+  margin-top: 0.75rem;
+  padding: 0.8rem 1rem;
+  background: rgba(255, 255, 255, 0.04);
+  border-left: 3px solid #1d9bf0;
+  border-radius: 0 8px 8px 0;
+  font-size: 0.95rem;
+  line-height: 1.65;
+  color: #e8e8e8;
+}
+
+.translation-box .trans-label {
+  font-size: 0.78rem;
+  color: #888;
+  margin-bottom: 0.4rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.translation-box .show-original {
+  color: #1d9bf0;
+  cursor: pointer;
+  font-size: 0.78rem;
+}
+
+.translation-box .show-original:hover {
+  text-decoration: underline;
+}
