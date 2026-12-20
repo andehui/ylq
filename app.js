@@ -1,17 +1,12 @@
 let allEntries = [];
 let filteredEntries = [];
-let displayedCount = 0;
 const PAGE_SIZE = 50;
 
-const STORAGE_SEEN_IDS_KEY = 'ylq_seen_entry_ids_v1';
 const STORAGE_SHOWN_IDS_KEY = 'ylq_shown_ids_v1';
 const STORAGE_CSV_KEY = 'ylq_data_csv_v1';
+const STORAGE_DETAIL_CACHE = 'ylq_detail_cache';
 
-let latestEntryIdsSet = new Set();
-let showingOnlyNewPosts = false;
-let isLoadingMore = false;
-
-// ========== 翻译相关 ==========
+// ========== 翻译 ==========
 const translationCache = new Map();
 
 function getUserTargetLang() {
@@ -25,23 +20,18 @@ function getUserTargetLang() {
 async function translateText(text, targetLang = 'en') {
   if (!text || text.trim().length === 0) return '';
   const cacheKey = `${targetLang}::${text.slice(0, 300)}`;
-  if (translationCache.has(cacheKey)) {
-    return translationCache.get(cacheKey);
-  }
+  if (translationCache.has(cacheKey)) return translationCache.get(cacheKey);
 
   try {
     const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=zh-CN&tl=${targetLang}&dt=t&q=${encodeURIComponent(text)}`;
     const res = await fetch(url);
     const data = await res.json();
-
-    let translated = '';
     if (Array.isArray(data) && Array.isArray(data[0])) {
-      translated = data[0].map(item => item[0]).join('');
-    }
-
-    if (translated) {
-      translationCache.set(cacheKey, translated);
-      return translated;
+      const translated = data[0].map(item => item[0]).join('');
+      if (translated) {
+        translationCache.set(cacheKey, translated);
+        return translated;
+      }
     }
   } catch (e) {}
 
@@ -55,7 +45,6 @@ async function translateText(text, targetLang = 'en') {
       return result;
     }
   } catch (e) {}
-
   return null;
 }
 
@@ -69,45 +58,30 @@ function parseCSV(text) {
   for (let i = 0; i < cleanText.length; i++) {
     const c = cleanText[i];
     if (c === '"') {
-      if (inQuotes && cleanText[i + 1] === '"') {
-        current += '"';
-        i++;
-      } else {
-        inQuotes = !inQuotes;
-      }
+      if (inQuotes && cleanText[i + 1] === '"') { current += '"'; i++; }
+      else inQuotes = !inQuotes;
     } else if (c === ',' && !inQuotes) {
-      row.push(current);
-      current = '';
+      row.push(current); current = '';
     } else if ((c === '\n' || c === '\r') && !inQuotes) {
       if (c === '\r' && cleanText[i + 1] === '\n') i++;
       row.push(current);
-      if (row.some(cell => cell.trim() !== '')) {
-        records.push(row);
-      }
-      row = [];
-      current = '';
-    } else {
-      current += c;
-    }
+      if (row.some(cell => cell.trim() !== '')) records.push(row);
+      row = []; current = '';
+    } else current += c;
   }
   if (current !== '' || row.length > 0) {
     row.push(current);
-    if (row.some(cell => cell.trim() !== '')) {
-      records.push(row);
-    }
+    if (row.some(cell => cell.trim() !== '')) records.push(row);
   }
 
   if (records.length < 2) return [];
   const headers = records[0].map(h => h.trim());
   const result = [];
-
   for (let i = 1; i < records.length; i++) {
     const r = records[i];
     if (r.length < headers.length) continue;
     const obj = {};
-    headers.forEach((h, idx) => {
-      obj[h] = (r[idx] || '').trim();
-    });
+    headers.forEach((h, idx) => obj[h] = (r[idx] || '').trim());
     obj._rowIndex = i;
     obj.sources = obj.sources ? obj.sources.split('|').map(s => s.trim()).filter(Boolean) : [];
     obj.tags = obj.tags ? obj.tags.split('|').map(s => s.trim()).filter(Boolean) : [];
@@ -121,8 +95,7 @@ function getRawDateValue(entry) {
 }
 
 function getRelativeTimeText() {
-  const hours = Math.floor(Math.random() * 24) + 1;
-  return hours + '小时前';
+  return (Math.floor(Math.random() * 24) + 1) + '小时前';
 }
 
 function shuffleArray(array) {
@@ -140,15 +113,11 @@ function getEntryUniqueKey(entry) {
   return idPart ? `${idPart}__${datePart}` : `row_${entry._rowIndex}__${datePart}`;
 }
 
-// ========== 已显示记录管理 ==========
 function getShownIds() {
   try {
     const raw = localStorage.getItem(STORAGE_SHOWN_IDS_KEY);
-    const arr = raw ? JSON.parse(raw) : [];
-    return new Set(Array.isArray(arr) ? arr : []);
-  } catch (e) {
-    return new Set();
-  }
+    return new Set(raw ? JSON.parse(raw) : []);
+  } catch (e) { return new Set(); }
 }
 
 function addShownIds(entries) {
@@ -160,31 +129,49 @@ function addShownIds(entries) {
 }
 
 function clearShownIds() {
-  try {
-    localStorage.removeItem(STORAGE_SHOWN_IDS_KEY);
-  } catch (e) {}
+  try { localStorage.removeItem(STORAGE_SHOWN_IDS_KEY); } catch (e) {}
 }
 
-// 随机抽取一批未显示过的内容
 function pickRandomBatch(allItems, size = PAGE_SIZE) {
   const shown = getShownIds();
   let available = allItems.filter(e => !shown.has(getEntryUniqueKey(e)));
-
-  // 如果未显示的不够了，就重置记录重新开始
   if (available.length < size) {
     clearShownIds();
     available = [...allItems];
   }
-
-  const shuffled = shuffleArray(available);
-  const batch = shuffled.slice(0, Math.min(size, shuffled.length));
+  const batch = shuffleArray(available).slice(0, Math.min(size, available.length));
   addShownIds(batch);
   return batch;
 }
 
-function renderEntries(entries, append = false) {
+function prefetchDetails(entries) {
+  try {
+    const cache = JSON.parse(localStorage.getItem(STORAGE_DETAIL_CACHE) || '{}');
+    entries.forEach(entry => {
+      cache[String(entry.id)] = {
+        id: entry.id,
+        title: entry.title,
+        person: entry.person,
+        category: entry.category,
+        date: entry.date,
+        summary: entry.summary,
+        content: entry.content,
+        tags: entry.tags,
+        sources: entry.sources,
+        updated: entry.updated || entry.date
+      };
+    });
+    const keys = Object.keys(cache);
+    if (keys.length > 300) {
+      keys.slice(0, keys.length - 300).forEach(k => delete cache[k]);
+    }
+    localStorage.setItem(STORAGE_DETAIL_CACHE, JSON.stringify(cache));
+  } catch (e) {}
+}
+
+function renderEntries(entries) {
   const container = document.getElementById('entriesContainer');
-  if (!entries.length && !append) {
+  if (!entries.length) {
     container.innerHTML = '<div class="no-results">没有找到匹配的内容</div>';
     return;
   }
@@ -192,46 +179,29 @@ function renderEntries(entries, append = false) {
   const targetLang = getUserTargetLang();
   const showTranslate = targetLang !== 'zh';
 
-  const html = entries.map(entry => {
+  container.innerHTML = entries.map(entry => {
     const detailUrl = `detail.html?id=${encodeURIComponent(entry.id)}`;
-
     const translateBtn = showTranslate ? `
-      <button class="translate-btn" data-id="${escapeHtml(entry.id)}" data-text="${escapeHtml(entry.summary || '')}">
-        🌐 翻译
-      </button>
+      <button class="translate-btn" data-id="${escapeHtml(entry.id)}" data-text="${escapeHtml(entry.summary || '')}">🌐 翻译</button>
       <div class="translation-box" id="trans-${escapeHtml(entry.id)}" style="display:none;"></div>
     ` : '';
 
     return `
       <article class="entry" data-id="${escapeHtml(entry.id)}">
         <div class="entry-header">
-          <h2 class="entry-title">
-            <a href="${detailUrl}">${escapeHtml(entry.title)}</a>
-          </h2>
+          <h2 class="entry-title"><a href="${detailUrl}">${escapeHtml(entry.title)}</a></h2>
         </div>
         <div class="meta">
-          <span>${escapeHtml(entry.person)}</span>
-          <span>·</span>
-          <span>${getRelativeTimeText()}</span>
+          <span>${escapeHtml(entry.person)}</span><span>·</span><span>${getRelativeTimeText()}</span>
         </div>
         <div class="summary">
-          <a href="${detailUrl}" class="summary-link">
-            ${escapeHtml(entry.summary)} <span class="read-more-tip">[查看详情 →]</span>
-          </a>
+          <a href="${detailUrl}" class="summary-link">${escapeHtml(entry.summary)} <span class="read-more-tip">[查看详情 →]</span></a>
         </div>
         ${translateBtn}
-        <div class="meta">
-          ${(entry.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')}
-        </div>
+        <div class="meta">${(entry.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</div>
       </article>
     `;
   }).join('');
-
-  if (append) {
-    container.insertAdjacentHTML('beforeend', html);
-  } else {
-    container.innerHTML = html;
-  }
 
   if (showTranslate) {
     container.querySelectorAll('.translate-btn:not([data-bound])').forEach(btn => {
@@ -243,30 +213,21 @@ function renderEntries(entries, append = false) {
 
 async function loadData(isRefresh = false) {
   const container = document.getElementById('entriesContainer');
-
   let cachedText = null;
-  try {
-    cachedText = localStorage.getItem(STORAGE_CSV_KEY) || sessionStorage.getItem(STORAGE_CSV_KEY);
-  } catch (e) {}
+  try { cachedText = localStorage.getItem(STORAGE_CSV_KEY); } catch (e) {}
 
   let allParsed = [];
-
   if (cachedText) {
     try { allParsed = parseCSV(cachedText); } catch (e) {}
   }
 
-  // 后台更新数据
   try {
     const res = await fetch('data.csv', { cache: 'no-store' });
     if (res.ok) {
       const text = await res.text();
       if (text !== cachedText) {
-        try {
-          localStorage.setItem(STORAGE_CSV_KEY, text);
-          sessionStorage.setItem(STORAGE_CSV_KEY, text);
-        } catch (e) {}
+        try { localStorage.setItem(STORAGE_CSV_KEY, text); } catch (e) {}
         allParsed = parseCSV(text);
-        // 数据更新了，清空已显示记录，避免新旧数据冲突
         clearShownIds();
       } else if (!allParsed.length) {
         allParsed = parseCSV(text);
@@ -286,15 +247,17 @@ async function loadData(isRefresh = false) {
   allEntries = allParsed;
   filteredEntries = [...allEntries];
 
-  // 随机抽取一批（刷新时也是重新抽一批）
   const batch = pickRandomBatch(filteredEntries, PAGE_SIZE);
-  renderEntries(batch, false);
+  renderEntries(batch);
 
-  // 更新底部提示
+  // 空闲时预缓存详情
+  const doPrefetch = () => prefetchDetails(batch);
+  if (window.requestIdleCallback) requestIdleCallback(doPrefetch);
+  else setTimeout(doPrefetch, 200);
+
   const sentinel = document.getElementById('loadMoreSentinel');
   if (sentinel) {
-    const shown = getShownIds().size;
-    sentinel.innerHTML = `<div class="page-info">已随机浏览 ${shown} / ${allEntries.length} 条 · 下拉换一批</div>`;
+    sentinel.innerHTML = `<div class="page-info">已随机浏览 ${getShownIds().size} / ${allEntries.length} 条 · 下拉换一批</div>`;
   }
 }
 
@@ -313,38 +276,27 @@ async function handleTranslateClick(e) {
 
   btn.classList.add('loading');
   btn.textContent = '翻译中...';
-
-  const targetLang = getUserTargetLang();
-  const translated = await translateText(text, targetLang);
-
+  const translated = await translateText(text, getUserTargetLang());
   btn.classList.remove('loading');
 
   if (translated) {
-    box.innerHTML = `
-      <div class="trans-label">
-        <span>Translated from Chinese</span>
-        <span class="show-original" data-id="${id}">显示原文</span>
-      </div>
-      <div>${escapeHtml(translated)}</div>
-    `;
+    box.innerHTML = `<div class="trans-label"><span>Translated</span><span class="show-original" data-id="${id}">显示原文</span></div><div>${escapeHtml(translated)}</div>`;
     box.style.display = 'block';
     box.dataset.translated = '1';
     btn.textContent = '🌐 收起翻译';
-
     box.querySelector('.show-original')?.addEventListener('click', () => {
       box.style.display = 'none';
       btn.textContent = '🌐 翻译';
     });
   } else {
-    btn.textContent = '翻译失败，请重试';
-    setTimeout(() => { btn.textContent = '🌐 翻译'; }, 2000);
+    btn.textContent = '翻译失败';
+    setTimeout(() => btn.textContent = '🌐 翻译', 2000);
   }
 }
 
 function filterEntries() {
   const query = document.getElementById('searchInput').value.toLowerCase().trim();
   const category = document.getElementById('categoryFilter').value;
-
   const matched = allEntries.filter(entry => {
     const matchesQuery = !query ||
       (entry.title || '').toLowerCase().includes(query) ||
@@ -352,49 +304,33 @@ function filterEntries() {
       (entry.summary || '').toLowerCase().includes(query) ||
       (entry.content || '').toLowerCase().includes(query) ||
       (entry.tags || []).some(t => t.toLowerCase().includes(query));
-
     const matchesCategory = !category || entry.category === category;
     return matchesQuery && matchesCategory;
   });
-
   filteredEntries = matched;
-  const batch = pickRandomBatch(filteredEntries, PAGE_SIZE);
-  renderEntries(batch, false);
+  renderEntries(pickRandomBatch(filteredEntries, PAGE_SIZE));
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function escapeHtml(str) {
   if (!str) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function initPullToRefresh() {
   const indicator = document.getElementById('pullRefreshIndicator');
   if (!indicator) return;
-
-  let startY = 0;
-  let isPulling = false;
-  let pullDistance = 0;
+  let startY = 0, isPulling = false, pullDistance = 0;
   const threshold = 80;
 
   document.addEventListener('touchstart', (e) => {
-    if (window.scrollY <= 5) {
-      startY = e.touches[0].clientY;
-      isPulling = true;
-    } else {
-      isPulling = false;
-    }
+    if (window.scrollY <= 5) { startY = e.touches[0].clientY; isPulling = true; }
+    else isPulling = false;
   }, { passive: true });
 
   document.addEventListener('touchmove', (e) => {
     if (!isPulling) return;
-    const currentY = e.touches[0].clientY;
-    pullDistance = Math.max(0, currentY - startY);
-
+    pullDistance = Math.max(0, e.touches[0].clientY - startY);
     if (pullDistance > 0) {
       indicator.classList.add('visible');
       indicator.style.transform = `translateY(${Math.min(pullDistance * 0.4, 60)}px)`;
@@ -405,12 +341,10 @@ function initPullToRefresh() {
   document.addEventListener('touchend', async () => {
     if (!isPulling) return;
     isPulling = false;
-
     if (pullDistance > threshold) {
       indicator.querySelector('.pull-text').textContent = '换一批中...';
       await loadData(true);
     }
-
     indicator.classList.remove('visible');
     indicator.style.transform = '';
     pullDistance = 0;
@@ -419,16 +353,7 @@ function initPullToRefresh() {
 
 document.addEventListener('DOMContentLoaded', () => {
   loadData(false);
-
-  const searchInput = document.getElementById('searchInput');
-  const categoryFilter = document.getElementById('categoryFilter');
-
-  if (searchInput) {
-    searchInput.addEventListener('input', filterEntries);
-  }
-  if (categoryFilter) {
-    categoryFilter.addEventListener('change', filterEntries);
-  }
-
+  document.getElementById('searchInput')?.addEventListener('input', filterEntries);
+  document.getElementById('categoryFilter')?.addEventListener('change', filterEntries);
   initPullToRefresh();
 });
