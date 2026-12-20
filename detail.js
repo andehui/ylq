@@ -19,10 +19,22 @@ function setNavLink(el, targetEntry) {
   }
   el.classList.remove('disabled');
   el.setAttribute('href', `detail.html?id=${encodeURIComponent(targetEntry.id)}`);
-  if (titleSpan) titleSpan.textContent = (targetEntry.title || '').slice(0, 28);
+  if (titleSpan) titleSpan.textContent = (targetEntry.title || '无标题').slice(0, 30);
 }
 
-function renderDetail(entry, allEntries = []) {
+function getLastBatchIds() {
+  try {
+    return JSON.parse(localStorage.getItem('ylq_last_batch_v1') || '[]');
+  } catch (e) { return []; }
+}
+
+function getDetailCache() {
+  try {
+    return JSON.parse(localStorage.getItem('ylq_detail_cache') || '{}');
+  } catch (e) { return {}; }
+}
+
+function renderDetail(entry) {
   const container = document.getElementById('detailContent');
   const titleEl = document.getElementById('pageTitle');
   const prevEl = document.getElementById('prevPost');
@@ -48,12 +60,22 @@ function renderDetail(entry, allEntries = []) {
     </div>
   `;
 
-  // 简单上下条导航（基于缓存或传入列表）
-  if (allEntries.length) {
-    const idx = allEntries.findIndex(e => String(e.id) === String(entry.id));
-    setNavLink(prevEl, idx > 0 ? allEntries[idx - 1] : null);
-    setNavLink(nextEl, idx < allEntries.length - 1 ? allEntries[idx + 1] : null);
+  // 用首页保存的 last batch 做上下条导航
+  const batchIds = getLastBatchIds();
+  const cache = getDetailCache();
+  const currentId = String(entry.id);
+  const idx = batchIds.indexOf(currentId);
+
+  let prevEntry = null;
+  let nextEntry = null;
+
+  if (idx !== -1) {
+    if (idx > 0) prevEntry = cache[batchIds[idx - 1]] || { id: batchIds[idx - 1], title: '上一条' };
+    if (idx < batchIds.length - 1) nextEntry = cache[batchIds[idx + 1]] || { id: batchIds[idx + 1], title: '下一条' };
   }
+
+  setNavLink(prevEl, prevEntry);
+  setNavLink(nextEl, nextEntry);
 }
 
 function parseCSV(text) {
@@ -98,16 +120,14 @@ async function loadDetail() {
     return;
   }
 
-  // 优先缓存秒开
-  try {
-    const cache = JSON.parse(localStorage.getItem('ylq_detail_cache') || '{}');
-    if (cache[id]) {
-      renderDetail(cache[id]);
-      // 后台预加载上下条（如果有）
-      return;
-    }
-  } catch (e) {}
+  // 优先从缓存秒开
+  const cache = getDetailCache();
+  if (cache[id]) {
+    renderDetail(cache[id]);
+    return;
+  }
 
+  // 没有缓存才请求
   titleEl.textContent = '加载中...';
   container.innerHTML = '<div class="no-results">正在加载...</div>';
 
@@ -123,13 +143,13 @@ async function loadDetail() {
       return;
     }
 
+    // 写入缓存
     try {
-      const cache = JSON.parse(localStorage.getItem('ylq_detail_cache') || '{}');
       cache[String(entry.id)] = entry;
       localStorage.setItem('ylq_detail_cache', JSON.stringify(cache));
     } catch (e) {}
 
-    renderDetail(entry, entries);
+    renderDetail(entry);
   } catch (e) {
     container.innerHTML = '<div class="no-results">加载失败，请检查网络</div>';
   }
