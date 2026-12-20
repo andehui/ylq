@@ -588,3 +588,16 @@ footer {
 .translation-box .show-original:hover {
   text-decoration: underline;
 }
+
+
+
+
+.entry-read .entry-title a,
+.entry-read .summary-link {
+  color: #888 !important;
+  opacity: 0.7;
+}
+.entry-read {
+  opacity: 0.85;
+}
+
