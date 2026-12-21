@@ -603,25 +603,36 @@ footer {
 
 
 
-/* ========== PC 版对齐正文（西瓜 + 返回按钮） ========== */
+/* ========== PC 版西瓜按钮位置（往中间靠 + 往下） ========== */
 header {
   position: relative;
 }
 
 #refreshBtn {
   position: absolute !important;
-  top: 0.55rem;
+  top: 1.2rem;
   right: 1rem;
   z-index: 1000;
+  background: rgba(15, 15, 15, 0.85);
+  border: none;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  font-size: 1.5rem;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
+/* 只改 PC，手机版保持原样 */
 @media (min-width: 960px) {
   #refreshBtn {
-    right: max(1rem, calc((100% - 900px) / 2 + 1rem));
-  }
-
-  /* 详情页顶部返回按钮也跟正文对齐 */
-  header .back-link {
-    margin-left: max(0px, calc((100% - 900px) / 2));
+    /* 从正文右边缘再往左移，往中间靠 */
+    right: max(2rem, calc((100% - 900px) / 2 + 10rem));
+    top: 2.4rem;   /* 往下一点 */
   }
 }
