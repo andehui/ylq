@@ -601,3 +601,27 @@ footer {
   opacity: 0.85;
 }
 
+
+
+/* ========== PC 版对齐正文（西瓜 + 返回按钮） ========== */
+header {
+  position: relative;
+}
+
+#refreshBtn {
+  position: absolute !important;
+  top: 0.55rem;
+  right: 1rem;
+  z-index: 1000;
+}
+
+@media (min-width: 960px) {
+  #refreshBtn {
+    right: max(1rem, calc((100% - 900px) / 2 + 1rem));
+  }
+
+  /* 详情页顶部返回按钮也跟正文对齐 */
+  header .back-link {
+    margin-left: max(0px, calc((100% - 900px) / 2));
+  }
+}
