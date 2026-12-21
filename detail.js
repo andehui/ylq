@@ -100,13 +100,30 @@ async function handleTranslateClick(e) {
   }
 }
 
-// ========== 浏览数相关（CountAPI） ==========
+// ========== 浏览数相关（优化版） ==========
 async function incrementAndGetViews(id) {
   const key = `ylq_view_${id}`;
+  
+  // 优先尝试 CountAPI
   try {
-    const res = await fetch(`https://api.countapi.xyz/hit/andehui-ylq/${key}`);
-    const data = await res.json();
-    return data.value || 0;
+    const res = await fetch(`https://api.countapi.xyz/hit/andehui-ylq/${key}`, {
+      cache: 'no-store'
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && typeof data.value === 'number') {
+        return data.value;
+      }
+    }
+  } catch (e) {}
+
+  // CountAPI 失败时，使用本地计数作为备份
+  try {
+    const localKey = `ylq_local_view_${id}`;
+    let localCount = parseInt(localStorage.getItem(localKey) || '0', 10);
+    localCount += 1;
+    localStorage.setItem(localKey, localCount);
+    return localCount;
   } catch (e) {
     return 0;
   }
@@ -116,6 +133,7 @@ function formatViews(num) {
   if (num >= 10000) return (num / 10000).toFixed(1) + '万';
   return num.toLocaleString();
 }
+
 // ============================================
 
 function renderDetail(entry) {
@@ -136,7 +154,8 @@ function renderDetail(entry) {
       <span>${escapeHtml(entry.person || '')}</span>
       ${categoryHtml}
       ${updatedHtml}
-      <span>·</span>
+    </div>
+    <div class="view-count-line">
       <span class="view-count" data-id="${escapeHtml(entry.id)}">👀 加载中...</span>
     </div>
     <div class="detail-summary">${escapeHtml(entry.summary || '')}</div>
