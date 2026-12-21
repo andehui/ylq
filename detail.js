@@ -32,7 +32,7 @@ function getDetailCache() {
   catch (e) { return {}; }
 }
 
-// ========== 翻译相关（与主页一致） ==========
+// ========== 翻译相关 ==========
 const translationCache = new Map();
 
 function getUserTargetLang() {
@@ -99,6 +99,23 @@ async function handleTranslateClick(e) {
     setTimeout(() => btn.textContent = '🌐 翻译', 2000);
   }
 }
+
+// ========== 浏览数相关（CountAPI） ==========
+async function incrementAndGetViews(id) {
+  const key = `ylq_view_${id}`;
+  try {
+    const res = await fetch(`https://api.countapi.xyz/hit/andehui-ylq/${key}`);
+    const data = await res.json();
+    return data.value || 0;
+  } catch (e) {
+    return 0;
+  }
+}
+
+function formatViews(num) {
+  if (num >= 10000) return (num / 10000).toFixed(1) + '万';
+  return num.toLocaleString();
+}
 // ============================================
 
 function renderDetail(entry) {
@@ -119,6 +136,8 @@ function renderDetail(entry) {
       <span>${escapeHtml(entry.person || '')}</span>
       ${categoryHtml}
       ${updatedHtml}
+      <span>·</span>
+      <span class="view-count" data-id="${escapeHtml(entry.id)}">👀 加载中...</span>
     </div>
     <div class="detail-summary">${escapeHtml(entry.summary || '')}</div>
     <button class="translate-btn" data-text="${escapeHtml(entry.summary || '')}">🌐 翻译</button>
@@ -129,10 +148,20 @@ function renderDetail(entry) {
     </div>
   `;
 
-  // 绑定翻译按钮
+  // 绑定翻译
   const translateBtn = container.querySelector('.translate-btn');
   if (translateBtn) {
     translateBtn.addEventListener('click', handleTranslateClick);
+  }
+
+  // 浏览数
+  const viewEl = container.querySelector('.view-count');
+  if (viewEl && entry.id) {
+    incrementAndGetViews(entry.id).then(count => {
+      viewEl.textContent = `👀 ${formatViews(count)} 次浏览`;
+    }).catch(() => {
+      viewEl.textContent = '👀 --';
+    });
   }
 
   const batchIds = getLastBatchIds();
@@ -193,4 +222,56 @@ function parseCSV(text) {
   if (records.length < 2) return [];
   const headers = records[0].map(h => h.trim());
   return records.slice(1).map(r => {
-    if (r.length
+    if (r.length < headers.length) return null;
+    const obj = {};
+    headers.forEach((h, idx) => obj[h] = (r[idx] || '').trim());
+    obj.sources = obj.sources ? obj.sources.split('|').map(s => s.trim()).filter(Boolean) : [];
+    obj.tags = obj.tags ? obj.tags.split('|').map(s => s.trim()).filter(Boolean) : [];
+    return obj;
+  }).filter(Boolean);
+}
+
+async function loadDetail() {
+  const params = new URLSearchParams(window.location.search);
+  const id = params.get('id');
+  const container = document.getElementById('detailContent');
+  const titleEl = document.getElementById('pageTitle');
+
+  if (!id) {
+    container.innerHTML = '<div class="no-results">未指定内容 ID</div>';
+    return;
+  }
+
+  const cache = getDetailCache();
+  if (cache[id]) {
+    renderDetail(cache[id]);
+    return;
+  }
+
+  titleEl.textContent = '加载中...';
+  container.innerHTML = '<div class="no-results">正在加载...</div>';
+
+  try {
+    const res = await fetch('data.csv');
+    const text = await res.text();
+    const entries = parseCSV(text);
+    const entry = entries.find(e => String(e.id) === String(id));
+
+    if (!entry) {
+      container.innerHTML = '<div class="no-results">未找到该条目</div>';
+      titleEl.textContent = '未找到';
+      return;
+    }
+
+    try {
+      cache[String(entry.id)] = entry;
+      localStorage.setItem('ylq_detail_cache', JSON.stringify(cache));
+    } catch (e) {}
+
+    renderDetail(entry);
+  } catch (e) {
+    container.innerHTML = '<div class="no-results">加载失败，请检查网络</div>';
+  }
+}
+
+loadDetail();
