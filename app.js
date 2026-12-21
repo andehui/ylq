@@ -8,6 +8,7 @@ const STORAGE_DETAIL_CACHE = 'ylq_detail_cache';
 const STORAGE_LAST_BATCH = 'ylq_last_batch_v1';
 const STORAGE_READ_IDS = 'ylq_read_ids_v1';
 const STORAGE_PULL_HINT_SEEN = 'ylq_pull_hint_seen_v1';
+const STORAGE_LAST_UPDATE = 'ylq_last_update_v1';
 
 const translationCache = new Map();
 
@@ -182,10 +183,22 @@ function isBackForwardNavigation() {
   }
 }
 
-function renderEntries(entries) {
+function highlightText(text, query) {
+  if (!query || !text) return escapeHtml(text);
+  const escaped = escapeHtml(text);
+  const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+  return escaped.replace(regex, '<mark style="background:#ffeb3b;color:#000;padding:0 2px;border-radius:2px;">$1</mark>');
+}
+
+function renderEntries(entries, isSearch = false, query = '') {
   const container = document.getElementById('entriesContainer');
   if (!entries.length) {
-    container.innerHTML = '<div class="no-results">没有找到匹配的内容</div>';
+    container.innerHTML = `
+      <div class="no-results" style="text-align:center; padding:3rem 1rem; color:#888;">
+        <div style="font-size:2.5rem; margin-bottom:0.5rem;">🍉</div>
+        <div>暂无内容</div>
+        <div style="font-size:0.85rem; margin-top:0.3rem;">下拉或点击右上角西瓜换一批</div>
+      </div>`;
     return;
   }
   const readIds = getReadIds();
@@ -201,23 +214,28 @@ function renderEntries(entries) {
       <div class="translation-box" id="trans-${escapeHtml(entry.id)}" style="display:none;"></div>
     ` : '';
 
+    const titleHtml = isSearch ? highlightText(entry.title, query) : escapeHtml(entry.title);
+    const summaryHtml = isSearch ? highlightText(entry.summary, query) : escapeHtml(entry.summary);
+    const shortSummary = (entry.summary || '').slice(0, 40) + ((entry.summary || '').length > 40 ? '...' : '');
+
     html += `
       <article class="entry ${isRead ? 'entry-read' : ''}" data-id="${escapeHtml(entry.id)}">
         <div class="entry-header">
-          <h2 class="entry-title"><a href="${detailUrl}" data-id="${escapeHtml(entry.id)}">${escapeHtml(entry.title)}</a></h2>
+          <h2 class="entry-title"><a href="${detailUrl}" data-id="${escapeHtml(entry.id)}">${titleHtml}</a></h2>
+          ${isRead ? '<span style="float:right; font-size:0.7rem; color:#888; margin-left:8px;">已看</span>' : ''}
         </div>
         <div class="meta">
           <span>${escapeHtml(entry.person)}</span><span>·</span><span>${getRelativeTimeText()}</span>
         </div>
         <div class="summary">
-          <a href="${detailUrl}" class="summary-link" data-id="${escapeHtml(entry.id)}">${escapeHtml(entry.summary)} <span class="read-more-tip">[查看详情 →]</span></a>
+          <a href="${detailUrl}" class="summary-link" data-id="${escapeHtml(entry.id)}">${isSearch ? summaryHtml : escapeHtml(shortSummary)} <span class="read-more-tip">[查看详情 →]</span></a>
         </div>
         ${translateBtn}
         <div class="meta">${(entry.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</div>
       </article>
     `;
 
-    if (index === 14) {
+    if (index === 14 && !isSearch) {
       html += `
         <div class="ad-slot" style="margin:1.5rem 0;min-height:90px;background:var(--card);border-radius:12px;display:flex;align-items:center;justify-content:center;color:#666;font-size:0.85rem;">
           广告
@@ -238,6 +256,19 @@ function renderEntries(entries) {
       btn.addEventListener('click', handleTranslateClick);
     });
   }
+}
+
+function showUpdateToast(msg = '已更新') {
+  const toast = document.getElementById('updateToast');
+  if (!toast) return;
+  toast.textContent = msg;
+  toast.style.display = 'block';
+  toast.style.opacity = '1';
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    setTimeout(() => toast.style.display = 'none', 200);
+  }, 1200);
+  try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {}
 }
 
 async function loadData(forceNew = false) {
@@ -272,23 +303,26 @@ async function loadData(forceNew = false) {
     if (sentinel) sentinel.innerHTML = `<div class="page-info">已浏览 ${getShownIds().size} / ${allEntries.length} 条</div>`;
 
     if (forceNew) {
+      showUpdateToast('换一批中...');
       try {
         const res = await fetch('data.csv', { cache: 'no-store' });
         if (res.ok) {
           const text = await res.text();
-          if (text !== cachedText) {
-            try { localStorage.setItem(STORAGE_CSV_KEY, text); } catch (e) {}
-            allParsed = parseCSV(text);
-            allEntries = allParsed;
-            filteredEntries = [...allEntries];
-            clearShownIds();
-            const newBatch = pickRandomBatch(allEntries, PAGE_SIZE);
-            saveLastBatch(newBatch);
-            renderEntries(newBatch);
-            if (sentinel) sentinel.innerHTML = `<div class="page-info">已浏览 ${getShownIds().size} / ${allEntries.length} 条</div>`;
-          }
+          try { localStorage.setItem(STORAGE_CSV_KEY, text); } catch (e) {}
+          try { localStorage.setItem(STORAGE_LAST_UPDATE, Date.now().toString()); } catch (e) {}
+          allParsed = parseCSV(text);
+          allEntries = allParsed;
+          filteredEntries = [...allEntries];
+          clearShownIds();
+          const newBatch = pickRandomBatch(allEntries, PAGE_SIZE);
+          saveLastBatch(newBatch);
+          renderEntries(newBatch);
+          if (sentinel) sentinel.innerHTML = `<div class="page-info">已浏览 ${getShownIds().size} / ${allEntries.length} 条</div>`;
+          showUpdateToast('已更新');
         }
-      } catch (e) {}
+      } catch (e) {
+        showUpdateToast('更新失败');
+      }
     }
     return;
   }
@@ -298,12 +332,18 @@ async function loadData(forceNew = false) {
     if (res.ok) {
       const text = await res.text();
       try { localStorage.setItem(STORAGE_CSV_KEY, text); } catch (e) {}
+      try { localStorage.setItem(STORAGE_LAST_UPDATE, Date.now().toString()); } catch (e) {}
       allParsed = parseCSV(text);
     }
   } catch (e) {}
 
   if (!allParsed.length) {
-    container.innerHTML = '<div class="no-results">数据加载失败，请检查网络</div>';
+    container.innerHTML = `
+      <div class="no-results" style="text-align:center; padding:3rem 1rem; color:#888;">
+        <div style="font-size:2.5rem; margin-bottom:0.5rem;">🍉</div>
+        <div>数据加载失败</div>
+        <div style="font-size:0.85rem; margin-top:0.3rem;">请检查网络后下拉重试</div>
+      </div>`;
     return;
   }
 
@@ -354,17 +394,20 @@ async function handleTranslateClick(e) {
 
 function filterEntries() {
   const query = document.getElementById('searchInput').value.toLowerCase().trim();
+  if (!query) {
+    const batch = pickRandomBatch(allEntries, PAGE_SIZE);
+    saveLastBatch(batch);
+    renderEntries(batch);
+    return;
+  }
   const matched = allEntries.filter(entry => {
-    return !query ||
-      (entry.title || '').toLowerCase().includes(query) ||
+    return (entry.title || '').toLowerCase().includes(query) ||
       (entry.person || '').toLowerCase().includes(query) ||
       (entry.summary || '').toLowerCase().includes(query) ||
       (entry.content || '').toLowerCase().includes(query) ||
       (entry.tags || []).some(t => t.toLowerCase().includes(query));
   });
-  const batch = pickRandomBatch(matched, PAGE_SIZE);
-  saveLastBatch(batch);
-  renderEntries(batch);
+  renderEntries(matched, true, query);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -515,5 +558,6 @@ function initPullToRefresh() {
 document.addEventListener('DOMContentLoaded', () => {
   loadData(false);
   document.getElementById('searchInput')?.addEventListener('input', filterEntries);
+  document.getElementById('refreshBtn')?.addEventListener('click', () => loadData(true));
   initPullToRefresh();
 });
