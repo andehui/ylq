@@ -171,11 +171,16 @@ function renderEntries(entries, isSearch = false, query = '') {
     const titleHtml = isSearch ? highlightText(entry.title, query) : escapeHtml(entry.title);
     const summaryHtml = isSearch ? highlightText(entry.summary, query) : escapeHtml(entry.summary);
     const shortSummary = (entry.summary || '').slice(0, 40) + ((entry.summary || '').length > 40 ? '...' : '');
+
+    // 随机显示 1～20 小时前
+    const hoursAgo = Math.floor(Math.random() * 20) + 1;
+    const relativeTime = `${hoursAgo}小时前`;
+
     return `
       <article class="entry ${isRead ? 'read' : ''}" data-id="${escapeHtml(entry.id)}">
         <div class="entry-meta">
           <span class="person">${escapeHtml(entry.person || '')}</span>
-          <span class="date">${escapeHtml(entry.date || '')}</span>
+          <span class="date">${relativeTime}</span>
         </div>
         <h2 class="entry-title"><a href="${detailUrl}" data-id="${escapeHtml(entry.id)}">${titleHtml}</a></h2>
         <div class="summary">
@@ -209,7 +214,6 @@ async function loadData(forceNew = false) {
   const container = document.getElementById('entriesContainer');
   const sentinel = document.getElementById('loadMoreSentinel');
 
-  // 点击西瓜（强制刷新）：只请求一次新数据，再渲染一次
   if (forceNew) {
     showUpdateToast('换一批中...');
     try {
@@ -241,7 +245,6 @@ async function loadData(forceNew = false) {
     return;
   }
 
-  // 普通加载（首次打开 / 返回）：优先用缓存
   let cachedText = null;
   try { cachedText = localStorage.getItem(STORAGE_CSV_KEY); } catch (e) {}
 
@@ -272,7 +275,6 @@ async function loadData(forceNew = false) {
     return;
   }
 
-  // 没有缓存时再去请求
   try {
     const res = await fetch('data.csv', { cache: 'no-store' });
     if (res.ok) {
@@ -308,7 +310,6 @@ async function loadData(forceNew = false) {
 }
 
 async function prefetchDetails(batch) {
-  // 原有预取逻辑保持不变（如果后面有定义的话）
 }
 
 async function handleTranslateClick(e) {
@@ -355,171 +356,43 @@ function filterEntries() {
     return (entry.title || '').toLowerCase().includes(query) ||
       (entry.person || '').toLowerCase().includes(query) ||
       (entry.summary || '').toLowerCase().includes(query) ||
-      (entry.content || '').toLowerCase().includes(query) ||
       (entry.tags || []).some(t => t.toLowerCase().includes(query));
   });
   renderEntries(matched, true, query);
-  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function escapeHtml(str) {
   if (!str) return '';
-  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
-function showFloatingHint() {
-  if (hasSeenPullHint()) return;
-  if (document.getElementById('floatingPullHint')) return;
-
-  const hint = document.createElement('div');
-  hint.id = 'floatingPullHint';
-  hint.innerHTML = '↓ 下拉可换一批新瓜';
-  hint.style.cssText = `
-    position: fixed;
-    top: 80px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: rgba(255, 60, 60, 0.95);
-    color: #fff;
-    padding: 10px 22px;
-    border-radius: 24px;
-    font-size: 14px;
-    font-weight: 600;
-    z-index: 9999;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.35);
-    animation: floatHint 0.35s ease-out;
-    pointer-events: none;
-  `;
-  document.body.appendChild(hint);
-
-  if (!document.getElementById('floatHintStyle')) {
-    const style = document.createElement('style');
-    style.id = 'floatHintStyle';
-    style.textContent = `
-      @keyframes floatHint {
-        from { opacity: 0; transform: translateX(-50%) translateY(-8px); }
-        to { opacity: 1; transform: translateX(-50%) translateY(0); }
-      }
-    `;
-    document.head.appendChild(style);
-  }
-}
-
-function hideFloatingHint() {
-  const hint = document.getElementById('floatingPullHint');
-  if (hint) {
-    hint.style.transition = 'opacity 0.18s';
-    hint.style.opacity = '0';
-    setTimeout(() => hint.remove(), 180);
-  }
-  markPullHintSeen();
-}
-
-function showUpdateToast(msg) {
-  let toast = document.getElementById('updateToast');
+function showUpdateToast(text) {
+  const toast = document.getElementById('updateToast');
   if (!toast) return;
-  toast.textContent = msg;
+  toast.textContent = text;
   toast.style.display = 'block';
-  clearTimeout(toast._timer);
-  toast._timer = setTimeout(() => { toast.style.display = 'none'; }, 1800);
-}
-
-function initPullToRefresh() {
-  let startY = 0, isPulling = false, pullDistance = 0;
-  let hintShown = false;
-  let hasTriggered = false;
-  const threshold = 90;
-
-  let pullIndicator = document.getElementById('pullFeedback');
-  if (!pullIndicator) {
-    pullIndicator = document.createElement('div');
-    pullIndicator.id = 'pullFeedback';
-    pullIndicator.innerHTML = '<div class="pull-circle"></div>';
-    pullIndicator.style.cssText = `
-      position: fixed;
-      top: 0;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 9998;
-      opacity: 0;
-      transition: opacity 0.15s;
-      pointer-events: none;
-    `;
-    const circle = document.createElement('div');
-    circle.className = 'pull-circle';
-    circle.style.cssText = `
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      background: rgba(255,255,255,0.15);
-      border: 2px solid rgba(255,255,255,0.4);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-top: 12px;
-      transition: transform 0.1s ease-out, border-color 0.1s;
-    `;
-    circle.innerHTML = '<span style="font-size:18px;color:#fff;">↓</span>';
-    pullIndicator.appendChild(circle);
-    document.body.appendChild(pullIndicator);
-  }
-
-  window.addEventListener('scroll', () => {
-    if (hintShown || hasSeenPullHint()) return;
-    if (window.scrollY > 500) {
-      showFloatingHint();
-      hintShown = true;
-    }
-  }, { passive: true });
-
-  document.addEventListener('touchstart', (e) => {
-    if (window.scrollY <= 15) {
-      startY = e.touches[0].clientY;
-      isPulling = true;
-      hasTriggered = false;
-    } else {
-      isPulling = false;
-    }
-  }, { passive: true });
-
-  document.addEventListener('touchmove', (e) => {
-    if (!isPulling) return;
-    pullDistance = Math.max(0, e.touches[0].clientY - startY);
-    if (pullDistance > 10) {
-      pullIndicator.style.opacity = '1';
-      const progress = Math.min(pullDistance / threshold, 1);
-      const circle = pullIndicator.querySelector('.pull-circle');
-      circle.style.transform = `scale(${0.7 + progress * 0.4}) rotate(${progress * 180}deg)`;
-      circle.style.borderColor = progress >= 1 ? 'rgba(255,80,80,0.9)' : 'rgba(255,255,255,0.5)';
-      if (pullDistance > 30) hideFloatingHint();
-    }
-  }, { passive: true });
-
-  document.addEventListener('touchend', async () => {
-    if (!isPulling) return;
-    isPulling = false;
-    const circle = pullIndicator.querySelector('.pull-circle');
-    if (pullDistance > threshold && !hasTriggered) {
-      hasTriggered = true;
-      hideFloatingHint();
-      circle.style.transform = 'scale(1.15)';
-      circle.style.borderColor = 'rgba(255,80,80,1)';
-      setTimeout(() => {
-        pullIndicator.style.opacity = '0';
-        circle.style.transform = 'scale(0.7) rotate(0deg)';
-      }, 120);
-      await loadData(true);
-    } else {
-      pullIndicator.style.opacity = '0';
-      circle.style.transform = 'scale(0.7) rotate(0deg)';
-    }
-    pullDistance = 0;
-  });
+  setTimeout(() => { toast.style.display = 'none'; }, 1500);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  loadData(false);
-  document.getElementById('searchInput')?.addEventListener('input', filterEntries);
-  document.getElementById('refreshBtn')?.addEventListener('click', () => loadData(true));
-  initPullToRefresh();
+  loadData();
+
+  const searchInput = document.getElementById('searchInput');
+  if (searchInput) {
+    let timer;
+    searchInput.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(filterEntries, 300);
+    });
+  }
+
+  const refreshBtn = document.getElementById('refreshBtn');
+  if (refreshBtn) {
+    refreshBtn.addEventListener('click', () => loadData(true));
+  }
 });
