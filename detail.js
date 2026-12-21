@@ -100,42 +100,6 @@ async function handleTranslateClick(e) {
   }
 }
 
-// ========== 浏览数相关（优化版） ==========
-async function incrementAndGetViews(id) {
-  const key = `ylq_view_${id}`;
-  
-  // 优先尝试 CountAPI
-  try {
-    const res = await fetch(`https://api.countapi.xyz/hit/andehui-ylq/${key}`, {
-      cache: 'no-store'
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (data && typeof data.value === 'number') {
-        return data.value;
-      }
-    }
-  } catch (e) {}
-
-  // CountAPI 失败时，使用本地计数作为备份
-  try {
-    const localKey = `ylq_local_view_${id}`;
-    let localCount = parseInt(localStorage.getItem(localKey) || '0', 10);
-    localCount += 1;
-    localStorage.setItem(localKey, localCount);
-    return localCount;
-  } catch (e) {
-    return 0;
-  }
-}
-
-function formatViews(num) {
-  if (num >= 10000) return (num / 10000).toFixed(1) + '万';
-  return num.toLocaleString();
-}
-
-// ============================================
-
 function renderDetail(entry) {
   const container = document.getElementById('detailContent');
   const titleEl = document.getElementById('pageTitle');
@@ -155,9 +119,6 @@ function renderDetail(entry) {
       ${categoryHtml}
       ${updatedHtml}
     </div>
-    <div class="view-count-line">
-      <span class="view-count" data-id="${escapeHtml(entry.id)}">👀 加载中...</span>
-    </div>
     <div class="detail-summary">${escapeHtml(entry.summary || '')}</div>
     <button class="translate-btn" data-text="${escapeHtml(entry.summary || '')}">🌐 翻译</button>
     <div class="translation-box" style="display:none;"></div>
@@ -171,16 +132,6 @@ function renderDetail(entry) {
   const translateBtn = container.querySelector('.translate-btn');
   if (translateBtn) {
     translateBtn.addEventListener('click', handleTranslateClick);
-  }
-
-  // 浏览数
-  const viewEl = container.querySelector('.view-count');
-  if (viewEl && entry.id) {
-    incrementAndGetViews(entry.id).then(count => {
-      viewEl.textContent = `👀 ${formatViews(count)} 次浏览`;
-    }).catch(() => {
-      viewEl.textContent = '👀 --';
-    });
   }
 
   const batchIds = getLastBatchIds();
