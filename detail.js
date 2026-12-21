@@ -23,15 +23,13 @@ function setNavLink(el, targetEntry) {
 }
 
 function getLastBatchIds() {
-  try {
-    return JSON.parse(localStorage.getItem('ylq_last_batch_v1') || '[]');
-  } catch (e) { return []; }
+  try { return JSON.parse(localStorage.getItem('ylq_last_batch_v1') || '[]'); }
+  catch (e) { return []; }
 }
 
 function getDetailCache() {
-  try {
-    return JSON.parse(localStorage.getItem('ylq_detail_cache') || '{}');
-  } catch (e) { return {}; }
+  try { return JSON.parse(localStorage.getItem('ylq_detail_cache') || '{}'); }
+  catch (e) { return {}; }
 }
 
 function renderDetail(entry) {
@@ -60,7 +58,6 @@ function renderDetail(entry) {
     </div>
   `;
 
-  // 用首页保存的 last batch 做上下条导航
   const batchIds = getLastBatchIds();
   const cache = getDetailCache();
   const currentId = String(entry.id);
@@ -68,14 +65,33 @@ function renderDetail(entry) {
 
   let prevEntry = null;
   let nextEntry = null;
-
   if (idx !== -1) {
     if (idx > 0) prevEntry = cache[batchIds[idx - 1]] || { id: batchIds[idx - 1], title: '上一条' };
     if (idx < batchIds.length - 1) nextEntry = cache[batchIds[idx + 1]] || { id: batchIds[idx + 1], title: '下一条' };
   }
-
   setNavLink(prevEl, prevEntry);
   setNavLink(nextEl, nextEntry);
+
+  // 分享按钮
+  const shareBtn = document.getElementById('shareBtn');
+  if (shareBtn && !shareBtn.dataset.bound) {
+    shareBtn.dataset.bound = '1';
+    shareBtn.addEventListener('click', async () => {
+      const url = window.location.href;
+      const title = entry.title || '吃瓜';
+      if (navigator.share) {
+        try { await navigator.share({ title, url }); } catch (e) {}
+      } else {
+        try {
+          await navigator.clipboard.writeText(url);
+          shareBtn.textContent = '已复制';
+          setTimeout(() => shareBtn.textContent = '↗', 1500);
+        } catch (e) {
+          prompt('复制链接', url);
+        }
+      }
+    });
+  }
 }
 
 function parseCSV(text) {
@@ -120,14 +136,12 @@ async function loadDetail() {
     return;
   }
 
-  // 优先从缓存秒开
   const cache = getDetailCache();
   if (cache[id]) {
     renderDetail(cache[id]);
     return;
   }
 
-  // 没有缓存才请求
   titleEl.textContent = '加载中...';
   container.innerHTML = '<div class="no-results">正在加载...</div>';
 
@@ -143,7 +157,6 @@ async function loadDetail() {
       return;
     }
 
-    // 写入缓存
     try {
       cache[String(entry.id)] = entry;
       localStorage.setItem('ylq_detail_cache', JSON.stringify(cache));
