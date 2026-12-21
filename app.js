@@ -379,6 +379,43 @@ function showUpdateToast(text) {
   setTimeout(() => { toast.style.display = 'none'; }, 1500);
 }
 
+function isMobile() {
+  return window.matchMedia('(max-width: 768px)').matches ||
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+}
+
+function showMobileRefreshHint() {
+  if (!isMobile()) return;
+  if (hasSeenPullHint()) return;
+
+  const btn = document.getElementById('refreshBtn');
+  if (!btn) return;
+
+  // 给西瓜按钮加高亮呼吸动画
+  btn.classList.add('refresh-hint-pulse');
+
+  // 顶部提示条
+  const toast = document.createElement('div');
+  toast.className = 'refresh-hint-toast';
+  toast.innerHTML = '点右上角 🍉 可换一批新瓜';
+  document.body.appendChild(toast);
+
+  requestAnimationFrame(() => toast.classList.add('show'));
+
+  const hide = () => {
+    toast.classList.remove('show');
+    btn.classList.remove('refresh-hint-pulse');
+    setTimeout(() => toast.remove(), 300);
+    markPullHintSeen();
+  };
+
+  // 点西瓜后立刻消失
+  btn.addEventListener('click', hide, { once: true });
+
+  // 3.5 秒后自动消失
+  setTimeout(hide, 3500);
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   loadData();
 
@@ -395,4 +432,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (refreshBtn) {
     refreshBtn.addEventListener('click', () => loadData(true));
   }
+
+  // 手机端首次提示：点右上角西瓜刷新
+  setTimeout(showMobileRefreshHint, 900);
 });
