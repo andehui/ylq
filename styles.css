@@ -853,3 +853,12 @@ header {
     padding: 0 1rem 2rem;
   }
 }
+
+
+
+/* PC端隐藏西瓜按钮，手机端保留 */
+@media (min-width: 1100px) {
+  #refreshBtn {
+    display: none !important;
+  }
+}
