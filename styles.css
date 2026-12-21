@@ -862,3 +862,15 @@ header {
     display: none !important;
   }
 }
+
+
+/* 详情页浏览量单独一行 */
+.view-count-line {
+  margin: 0.35rem 0 0.9rem;
+  font-size: 0.9rem;
+  color: #888;
+}
+
+.view-count-line .view-count {
+  display: inline-block;
+}
