@@ -8,7 +8,6 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <!-- 电脑端三栏容器（手机端会被 CSS 隐藏结构影响） -->
   <div class="x-layout">
     <!-- 左侧导航（仅电脑端显示） -->
     <aside class="left-rail">
@@ -38,9 +37,8 @@
       </nav>
     </aside>
 
-    <!-- 中间内容（手机端就是原来的主内容） -->
+    <!-- 中间内容区 -->
     <div class="main-feed">
-      <!-- 手机端仍然使用原来的 header 结构 -->
       <header class="original-header">
         <h1 style="margin:0;"><a href="index.html" class="brand-link">娱乐圈今日大瓜</a></h1>
         <p class="subtitle">最快，最新，一手信息实时更新</p>
@@ -69,27 +67,36 @@
       </footer>
     </div>
 
-    <!-- 右侧 𝕏 侧边栏（仅电脑端显示） -->
+    <!-- 右侧 友情链接（仅电脑端显示） -->
     <aside class="right-rail">
       <div class="x-sidebar-header">
         <span class="x-logo">𝕏</span>
-        <span>推荐关注</span>
+        <span>友情链接</span>
       </div>
+
       <div class="x-accounts">
+        <!-- 账号 1 -->
         <a href="https://x.com/btc1860" target="_blank" rel="noopener noreferrer" class="x-account">
-          <img src="https://unavatar.io/x/btc1860" alt="btc1860" class="x-avatar" onerror="this.src='https://abs.twimg.com/sticky/default_profile_images/default_profile_400x400.png'">
+          <img src="https://pbs.twimg.com/profile_images/2111485089356115968/211wHrl5.jpg" 
+               alt="btc1860" class="x-avatar"
+               onerror="this.src='https://abs.twimg.com/sticky/default_profile_images/default_profile_400x400.png'">
           <div class="x-info">
             <div class="x-name">周树人</div>
             <div class="x-handle">@btc1860</div>
           </div>
         </a>
+
+        <!-- 账号 2 -->
         <a href="https://x.com/luziyex" target="_blank" rel="noopener noreferrer" class="x-account">
-          <img src="https://unavatar.io/x/luziyex" alt="luziyex" class="x-avatar" onerror="this.src='https://abs.twimg.com/sticky/default_profile_images/default_profile_400x400.png'">
+          <img src="https://pbs.twimg.com/profile_images/2124864471499943936/6-MFzuE5.jpg" 
+               alt="luziyex" class="x-avatar"
+               onerror="this.src='https://abs.twimg.com/sticky/default_profile_images/default_profile_400x400.png'">
           <div class="x-info">
             <div class="x-name">路子野</div>
             <div class="x-handle">@luziyex</div>
           </div>
         </a>
+
         <!-- 预留空位 -->
         <div class="x-account empty">
           <div class="x-avatar placeholder"></div>
@@ -106,6 +113,11 @@
           </div>
         </div>
       </div>
+
+      <!-- 申请加入按钮 -->
+      <a href="https://x.com/luziyex" target="_blank" rel="noopener noreferrer" class="apply-link-btn">
+        申请加入友情链接
+      </a>
     </aside>
   </div>
 
