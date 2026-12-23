@@ -106,12 +106,17 @@ function renderDetail(entry) {
   const prevEl = document.getElementById('prevPost');
   const nextEl = document.getElementById('nextPost');
 
-  titleEl.textContent = entry.title || '无标题';
-  document.title = (entry.title || '详情') + ' · 娱乐圈吃🍉🍉';
+  // 去掉顶部标题
+  titleEl.textContent = '';
+  titleEl.style.display = 'none';
+  document.title = (entry.person || '详情') + ' · 娱乐圈吃🍉🍉';
 
   const updatedText = getUpdatedText(entry);
   const updatedHtml = updatedText ? `<span>·</span><span>${updatedText}</span>` : '';
   const categoryHtml = entry.category ? `<span>·</span><span>${escapeHtml(entry.category)}</span>` : '';
+
+  const publishTime = entry.date || entry.updated || entry.update || '';
+  const publishHtml = publishTime ? `<div class="detail-publish" style="margin-top:12px; font-size:0.85rem; color:#888;">发布时间：${escapeHtml(publishTime)}</div>` : '';
 
   container.innerHTML = `
     <div class="detail-meta">
@@ -126,6 +131,7 @@ function renderDetail(entry) {
     <div class="detail-tags">
       ${(entry.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')}
     </div>
+    ${publishHtml}
   `;
 
   // 绑定翻译
@@ -154,7 +160,7 @@ function renderDetail(entry) {
     shareBtn.dataset.bound = '1';
     shareBtn.addEventListener('click', async () => {
       const url = window.location.href;
-      const title = entry.title || '吃瓜';
+      const title = entry.person || '吃瓜';
       if (navigator.share) {
         try { await navigator.share({ title, url }); } catch (e) {}
       } else {

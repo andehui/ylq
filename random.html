@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍉</text></svg>">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>一件大事 · 娱乐圈吃大瓜</title>
+  <link rel="stylesheet" href="styles.css">
+
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1805477885216561"
+     crossorigin="anonymous"></script>
+</head>
+<body>
+  <div class="x-layout">
+    <!-- 左侧导航 -->
+    <aside class="left-rail">
+      <a href="index.html" class="brand-mark" title="首页">🍉</a>
+      <nav class="nav-list">
+        <a href="index.html" class="nav-item">
+          <span class="nav-icon">🏠</span>
+          <span class="nav-label">首页</span>
+        </a>
+        <a href="random.html" class="nav-item active">
+          <span class="nav-icon">🎲</span>
+          <span class="nav-label">大事</span>
+        </a>
+        <a href="#" class="nav-item" onclick="return false;">
+          <span class="nav-icon">📌</span>
+          <span class="nav-label">文章</span>
+        </a>
+        <a href="#" class="nav-item" onclick="return false;">
+          <span class="nav-icon">🔍</span>
+          <span class="nav-label">X榜单</span>
+        </a>
+        <a href="#" class="nav-item" onclick="return false;">
+          <span class="nav-icon">⭐</span>
+          <span class="nav-label">用户</span>
+        </a>
+        <a href="#" class="nav-item" onclick="return false;">
+          <span class="nav-icon">⚙️</span>
+          <span class="nav-label">好手气</span>
+        </a>
+      </nav>
+    </aside>
+
+    <!-- 中间内容 -->
+    <div class="main-feed">
+      <header class="detail-header">
+        <a href="index.html" class="back-link" style="font-size:1.6rem; text-decoration:none; color:inherit; margin-right:12px; line-height:1;">←</a>
+        <h1 id="pageTitle" style="margin:0; font-size:1.15rem; flex:1; line-height:1.3;">大事</h1>
+        <button id="refreshBtn" type="button" style="background:none; border:none; font-size:1.3rem; cursor:pointer; padding:4px 8px;" title="换一篇">🎲</button>
+      </header>
+
+      <main>
+        <article id="articleContent" class="detail-article">
+          <div class="no-results">正在抽取文章...</div>
+        </article>
+
+        <!-- 文章内广告（标题下面） -->
+        <div id="adContainer" style="margin: 1rem 0 1.5rem; text-align: center;">
+          <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1805477885216561"
+     crossorigin="anonymous"></script>
+<ins class="adsbygoogle"
+     style="display:block; text-align:center;"
+     data-ad-layout="in-article"
+     data-ad-format="fluid"
+     data-ad-client="ca-pub-1805477885216561"
+     data-ad-slot="8781388318"></ins>
+<script>
+     (adsbygoogle = window.adsbygoogle || []).push({});
+</script>
+        </div>
+
+        <div class="bottom-nav">
+          <button id="anotherBtn" class="back-btn" style="border:none; cursor:pointer;">再抽一篇</button>
+        </div>
+      </main>
+
+      <footer>
+        <div class="social-links">
+          <span>关注推特获取最新吃瓜动态：</span>
+          <a href="https://x.com/luziyex" target="_blank" rel="noopener noreferrer">路子野</a>
+          <span>·</span>
+          <a href="https://x.com/btc1860" target="_blank" rel="noopener noreferrer">周树人</a>
+        </div>
+        <p>本站内容仅供参考，理性吃瓜，请勿上头</p>
+      </footer>
+    </div>
+
+    <!-- 右侧栏广告 -->
+    <aside class="right-rail">
+      <div class="x-sidebar-header">
+        <span class="x-logo">𝕏</span>
+        <span>推荐</span>
+      </div>
+   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1805477885216561"
+     crossorigin="anonymous"></script>
+<ins class="adsbygoogle"
+     style="display:block; text-align:center;"
+     data-ad-layout="in-article"
+     data-ad-format="fluid"
+     data-ad-client="ca-pub-1805477885216561"
+     data-ad-slot="8781388318"></ins>
+<script>
+     (adsbygoogle = window.adsbygoogle || []).push({});
+</script>
+      </div>
+    </aside>
+  </div>
+
+<script>
+  let articles = [];
+
+  async function loadArticles() {
+    try {
+      const res = await fetch('articles.json');
+      articles = await res.json();
+      showRandomArticle();
+    } catch (e) {
+      document.getElementById('articleContent').innerHTML = '<div class="no-results">加载失败，请检查 articles.json</div>';
+    }
+  }
+
+  function showRandomArticle() {
+    if (!articles.length) {
+      document.getElementById('articleContent').innerHTML = '<div class="no-results">暂无文章，请先往 articles.json 添加内容</div>';
+      return;
+    }
+    const item = articles[Math.floor(Math.random() * articles.length)];
+    document.getElementById('pageTitle').textContent = item.title;
+    document.title = item.title + ' · 随机文章';
+
+    document.getElementById('articleContent').innerHTML = `
+      <h2 style="margin-bottom:0.8rem; font-size:1.4rem;">${escapeHtml(item.title)}</h2>
+      <div class="meta" style="margin-bottom:1rem;">
+        <span class="tag">关键词：${escapeHtml(item.keywords || '无')}</span>
+      </div>
+      <div class="content" style="white-space:pre-wrap; line-height:1.8;">${escapeHtml(item.content)}</div>
+    `;
+
+    // 点击后回到顶部（平滑滚动）
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  document.getElementById('refreshBtn').onclick = showRandomArticle;
+  document.getElementById('anotherBtn').onclick = showRandomArticle;
+
+  loadArticles();
+</script>
+</body>
+</html>

@@ -168,9 +168,7 @@ function renderEntries(entries, isSearch = false, query = '') {
   container.innerHTML = entries.map(entry => {
     const isRead = readIds.has(String(entry.id));
     const detailUrl = `detail.html?id=${encodeURIComponent(entry.id)}`;
-    const titleHtml = isSearch ? highlightText(entry.title, query) : escapeHtml(entry.title);
     const summaryHtml = isSearch ? highlightText(entry.summary, query) : escapeHtml(entry.summary);
-    const shortSummary = (entry.summary || '').slice(0, 40) + ((entry.summary || '').length > 40 ? '...' : '');
 
     // 随机显示 1～20 小时前
     const hoursAgo = Math.floor(Math.random() * 20) + 1;
@@ -182,9 +180,10 @@ function renderEntries(entries, isSearch = false, query = '') {
           <span class="person">${escapeHtml(entry.person || '')}</span>
           <span class="date">${relativeTime}</span>
         </div>
-        <h2 class="entry-title"><a href="${detailUrl}" data-id="${escapeHtml(entry.id)}">${titleHtml}</a></h2>
-        <div class="summary">
-          <a href="${detailUrl}" class="summary-link" data-id="${escapeHtml(entry.id)}">${isSearch ? summaryHtml : escapeHtml(shortSummary)} <span class="read-more-tip">[查看详情 →]</span></a>
+        <div class="summary" style="font-size:15.5px; line-height:1.55; margin: 6px 0 10px;">
+          <a href="${detailUrl}" class="summary-link" data-id="${escapeHtml(entry.id)}" style="color:inherit; text-decoration:none;">
+            ${isSearch ? summaryHtml : escapeHtml(entry.summary || '')}
+          </a>
         </div>
         <div class="tags">
           ${(entry.tags || []).slice(0, 4).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')}
@@ -358,62 +357,21 @@ function filterEntries() {
       (entry.summary || '').toLowerCase().includes(query) ||
       (entry.tags || []).some(t => t.toLowerCase().includes(query));
   });
+
   renderEntries(matched, true, query);
 }
 
-function escapeHtml(str) {
-  if (!str) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-function showUpdateToast(text) {
+function showUpdateToast(msg) {
   const toast = document.getElementById('updateToast');
   if (!toast) return;
-  toast.textContent = text;
+  toast.textContent = msg;
   toast.style.display = 'block';
   setTimeout(() => { toast.style.display = 'none'; }, 1500);
 }
 
-function isMobile() {
-  return window.matchMedia('(max-width: 768px)').matches ||
-    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
-}
-
-function showMobileRefreshHint() {
-  if (!isMobile()) return;
-  if (hasSeenPullHint()) return;
-
-  const btn = document.getElementById('refreshBtn');
-  if (!btn) return;
-
-  // 给西瓜按钮加高亮呼吸动画
-  btn.classList.add('refresh-hint-pulse');
-
-  // 顶部提示条
-  const toast = document.createElement('div');
-  toast.className = 'refresh-hint-toast';
-  toast.innerHTML = '点右上角 🍉 可换一批新瓜';
-  document.body.appendChild(toast);
-
-  requestAnimationFrame(() => toast.classList.add('show'));
-
-  const hide = () => {
-    toast.classList.remove('show');
-    btn.classList.remove('refresh-hint-pulse');
-    setTimeout(() => toast.remove(), 300);
-    markPullHintSeen();
-  };
-
-  // 点西瓜后立刻消失
-  btn.addEventListener('click', hide, { once: true });
-
-  // 3.5 秒后自动消失
-  setTimeout(hide, 3500);
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -421,11 +379,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const searchInput = document.getElementById('searchInput');
   if (searchInput) {
-    let timer;
-    searchInput.addEventListener('input', () => {
-      clearTimeout(timer);
-      timer = setTimeout(filterEntries, 300);
-    });
+    searchInput.addEventListener('input', filterEntries);
   }
 
   const refreshBtn = document.getElementById('refreshBtn');
@@ -433,6 +387,13 @@ document.addEventListener('DOMContentLoaded', () => {
     refreshBtn.addEventListener('click', () => loadData(true));
   }
 
-  // 手机端首次提示：点右上角西瓜刷新
-  setTimeout(showMobileRefreshHint, 900);
+  // 下拉刷新逻辑（移动端）
+  let startY = 0;
+  document.addEventListener('touchstart', e => { startY = e.touches[0].clientY; }, { passive: true });
+  document.addEventListener('touchend', e => {
+    const endY = e.changedTouches[0].clientY;
+    if (startY < 80 && endY - startY > 80) {
+      loadData(true);
+    }
+  }, { passive: true });
 });
