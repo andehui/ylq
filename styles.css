@@ -917,3 +917,44 @@ header {
   animation: refreshPulse 1.2s ease-in-out 3;
   border: 1px solid rgba(255, 107, 107, 0.7) !important;
 }
+
+
+/* ========== 友情链接申请按钮 ========== */
+.apply-link-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 12px 16px;
+  background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+  color: #fff !important;
+  font-size: 14.5px;
+  font-weight: 600;
+  text-decoration: none !important;
+  border-radius: 9999px;
+  border: none;
+  box-shadow: 0 4px 14px rgba(255, 107, 107, 0.28);
+  transition: all 0.2s ease;
+  cursor: pointer;
+  user-select: none;
+}
+
+.apply-link-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(255, 107, 107, 0.4);
+  filter: brightness(1.08);
+}
+
+.apply-link-btn:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 8px rgba(255, 107, 107, 0.25);
+}
+
+/* 可选：加一个小图标 */
+.apply-link-btn::before {
+  content: "＋";
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+}
