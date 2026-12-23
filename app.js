@@ -170,7 +170,6 @@ function renderEntries(entries, isSearch = false, query = '') {
     const detailUrl = `detail.html?id=${encodeURIComponent(entry.id)}`;
     const summaryHtml = isSearch ? highlightText(entry.summary, query) : escapeHtml(entry.summary);
 
-    // 随机显示 1～20 小时前
     const hoursAgo = Math.floor(Math.random() * 20) + 1;
     const relativeTime = `${hoursAgo}小时前`;
 
@@ -380,6 +379,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const searchInput = document.getElementById('searchInput');
   if (searchInput) {
     searchInput.addEventListener('input', filterEntries);
+
+    // 支持 URL 参数 ?q= 自动搜索
+    const urlParams = new URLSearchParams(window.location.search);
+    const q = urlParams.get('q');
+    if (q) {
+      searchInput.value = q;
+      setTimeout(() => filterEntries(), 500);
+    }
   }
 
   const refreshBtn = document.getElementById('refreshBtn');
@@ -392,7 +399,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('touchstart', e => { startY = e.touches[0].clientY; }, { passive: true });
   document.addEventListener('touchend', e => {
     const endY = e.changedTouches[0].clientY;
-    if (startY < 80 && endY - startY > 80) {
+    if (endY - startY > 80 && window.scrollY < 10) {
       loadData(true);
     }
   }, { passive: true });

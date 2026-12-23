@@ -128,7 +128,7 @@
     }
     const item = articles[Math.floor(Math.random() * articles.length)];
     document.getElementById('pageTitle').textContent = item.title;
-    document.title = item.title + ' · 随机文章';
+    // 不再修改 document.title，浏览器标签页标题保持固定
 
     document.getElementById('articleContent').innerHTML = `
       <h2 style="margin-bottom:0.8rem; font-size:1.4rem;">${escapeHtml(item.title)}</h2>
