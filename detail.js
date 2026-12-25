@@ -251,3 +251,19 @@ async function loadDetail() {
 }
 
 loadDetail();
+
+
+
+function updateStickyRails() {
+  const rails = document.querySelectorAll('.left-rail, .right-rail');
+  const vh = window.innerHeight;
+
+  rails.forEach(rail => {
+    const h = rail.offsetHeight;
+    rail.style.top = h > vh ? `${vh - h}px` : '0px';
+  });
+}
+
+updateStickyRails();
+window.addEventListener('resize', updateStickyRails);
+window.addEventListener('load', updateStickyRails);
