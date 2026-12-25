@@ -1,3 +1,57 @@
+/* 默认：极简暗黑科技风 */
+:root {
+  --bg: #0b0d12;
+  --surface: #141821;
+  --surface-hover: #1c2230;
+  --border: #232a3b;
+  --text: #f1f5f9;
+  --text-muted: #94a3b8;
+  --accent: #1d9bf0;
+  --accent-soft: rgba(29, 155, 240, 0.14);
+  --rank-gold: #f5b942;
+  --rank-silver: #cbd5e1;
+  --rank-bronze: #d9824c;
+  --radius: 14px;
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+/* 示例：清爽杂志风（需要时把这段 class 加到 body 上或替换上面的 :root） */
+body.theme-light {
+  --bg: #f7f7f5;
+  --surface: #ffffff;
+  --surface-hover: #f0f0ec;
+  --border: #e5e5df;
+  --text: #1f2328;
+  --text-muted: #656d76;
+  --accent: #ff5c35;
+  --accent-soft: rgba(255, 92, 53, 0.1);
+  --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+
+/* 基础页面与卡片参考样式 */
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.card, .item, .rank-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+
+.card:hover, .item:hover, .rank-card:hover {
+  background: var(--surface-hover);
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+
 :root {
   --bg: #000000;
   --card: #16181c;
