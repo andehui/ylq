@@ -1,23 +1,26 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=G-5BB6PSD5DP"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+  </script>
 
-<script async src="https://www.googletagmanager.com/gtm.js?id=G-5BB6PSD5DP"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-</script>
-
-  
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍉</text></svg>">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>一件大事 · 娱乐圈吃大瓜</title>
   <link rel="stylesheet" href="styles.css">
 
+  <style>
+    .ad-wrapper { margin: 1rem 0 1.5rem; text-align: center; min-height: 100px; }
+  </style>
+
+  <!-- 只加载一次广告脚本 -->
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1805477885216561"
-     crossorigin="anonymous"></script>
+          crossorigin="anonymous"></script>
 </head>
 <body>
   <div class="x-layout">
@@ -65,19 +68,14 @@
           <div class="no-results">正在抽取文章...</div>
         </article>
 
-        <!-- 文章内广告（标题下面） -->
-        <div id="adContainer" style="margin: 1rem 0 1.5rem; text-align: center;">
-          <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1805477885216561"
-     crossorigin="anonymous"></script>
-<ins class="adsbygoogle"
-     style="display:block; text-align:center;"
-     data-ad-layout="in-article"
-     data-ad-format="fluid"
-     data-ad-client="ca-pub-1805477885216561"
-     data-ad-slot="8781388318"></ins>
-<script>
-     (adsbygoogle = window.adsbygoogle || []).push({});
-</script>
+        <!-- 文章内广告 -->
+        <div class="ad-wrapper">
+          <ins class="adsbygoogle"
+               style="display:block; text-align:center;"
+               data-ad-layout="in-article"
+               data-ad-format="fluid"
+               data-ad-client="ca-pub-1805477885216561"
+               data-ad-slot="8781388318"></ins>
         </div>
 
         <div class="bottom-nav">
@@ -96,73 +94,90 @@
       </footer>
     </div>
 
-    <!-- 右侧栏广告 -->
+    <!-- 右侧栏 -->
     <aside class="right-rail">
       <div class="x-sidebar-header">
         <span class="x-logo">𝕏</span>
         <span>推荐</span>
       </div>
-   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1805477885216561"
-     crossorigin="anonymous"></script>
-<ins class="adsbygoogle"
-     style="display:block; text-align:center;"
-     data-ad-layout="in-article"
-     data-ad-format="fluid"
-     data-ad-client="ca-pub-1805477885216561"
-     data-ad-slot="8781388318"></ins>
-<script>
-     (adsbygoogle = window.adsbygoogle || []).push({});
-</script>
+
+      <div class="ad-wrapper" style="margin-top:12px;">
+        <ins class="adsbygoogle"
+             style="display:block; text-align:center;"
+             data-ad-layout="in-article"
+             data-ad-format="fluid"
+             data-ad-client="ca-pub-1805477885216561"
+             data-ad-slot="8781388318"></ins>
       </div>
     </aside>
   </div>
 
-<script>
-  let articles = [];
+  <script>
+    let articles = [];
 
-  async function loadArticles() {
-    try {
-      const res = await fetch('articles.json');
-      articles = await res.json();
-      showRandomArticle();
-    } catch (e) {
-      document.getElementById('articleContent').innerHTML = '<div class="no-results">加载失败，请检查 articles.json</div>';
+    async function loadArticles() {
+      try {
+        const res = await fetch('articles.json');
+        articles = await res.json();
+        showRandomArticle();
+      } catch (e) {
+        document.getElementById('articleContent').innerHTML = '<div class="no-results">加载失败，请检查 articles.json</div>';
+      }
     }
-  }
 
-  function showRandomArticle() {
-    if (!articles.length) {
-      document.getElementById('articleContent').innerHTML = '<div class="no-results">暂无文章，请先往 articles.json 添加内容</div>';
-      return;
+    function showRandomArticle() {
+      if (!articles.length) {
+        document.getElementById('articleContent').innerHTML = '<div class="no-results">暂无文章，请先往 articles.json 添加内容</div>';
+        return;
+      }
+      const item = articles[Math.floor(Math.random() * articles.length)];
+      document.getElementById('pageTitle').textContent = item.title;
+
+      document.getElementById('articleContent').innerHTML = `
+        <h2 style="margin-bottom:0.8rem; font-size:1.4rem;">${escapeHtml(item.title)}</h2>
+        <div class="meta" style="margin-bottom:1rem;">
+          <span class="tag">关键词：${escapeHtml(item.keywords || '无')}</span>
+        </div>
+        <div class="content" style="white-space:pre-wrap; line-height:1.8;">${escapeHtml(item.content)}</div>
+      `;
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      // 切换文章后重新尝试加载广告
+      setTimeout(initAds, 300);
     }
-    const item = articles[Math.floor(Math.random() * articles.length)];
-    document.getElementById('pageTitle').textContent = item.title;
-    // 不再修改 document.title，浏览器标签页标题保持固定
 
-    document.getElementById('articleContent').innerHTML = `
-      <h2 style="margin-bottom:0.8rem; font-size:1.4rem;">${escapeHtml(item.title)}</h2>
-      <div class="meta" style="margin-bottom:1rem;">
-        <span class="tag">关键词：${escapeHtml(item.keywords || '无')}</span>
-      </div>
-      <div class="content" style="white-space:pre-wrap; line-height:1.8;">${escapeHtml(item.content)}</div>
-    `;
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
 
-    // 点击后回到顶部（平滑滚动）
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
+    document.getElementById('refreshBtn').onclick = showRandomArticle;
+    document.getElementById('anotherBtn').onclick = showRandomArticle;
 
-  function escapeHtml(str) {
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
+    loadArticles();
 
-  document.getElementById('refreshBtn').onclick = showRandomArticle;
-  document.getElementById('anotherBtn').onclick = showRandomArticle;
+    // 广告初始化（带重试）
+    function initAds(retry = 0) {
+      const ads = document.querySelectorAll('.adsbygoogle:not([data-adsbygoogle-status])');
+      if (!ads.length) return;
 
-  loadArticles();
-</script>
+      if (typeof adsbygoogle === 'undefined') {
+        if (retry < 8) setTimeout(() => initAds(retry + 1), 400);
+        return;
+      }
+
+      ads.forEach(() => {
+        try {
+          (adsbygoogle = window.adsbygoogle || []).push({});
+        } catch (e) {}
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => initAds());
+  </script>
 </body>
 </html>

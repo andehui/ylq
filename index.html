@@ -9,7 +9,6 @@
   <meta name="keywords" content="内娱,娱乐圈,八卦,明星,杨幂,迪丽热巴,赵丽颖,肖战,王一博,易烊千玺,白鹿,周深,关晓彤,杨紫,李现,陈伟霆,Angelababy,黄晓明,张艺兴,王俊凯,王源,TFBOYS,综艺,剧集,恋情,饭圈,热搜,吃瓜,张凌赫,田曦薇,赵露思,王楚然">
   <link rel="stylesheet" href="styles.css">
   <style>
-    /* 手机端左上角归档按钮，电脑端隐藏（与右侧西瓜按钮一致） */
     #archiveBtn {
       position: absolute !important;
       top: 1.2rem;
@@ -29,9 +28,7 @@
       color: inherit;
     }
     @media (min-width: 1100px) {
-      #archiveBtn {
-        display: none !important;
-      }
+      #archiveBtn { display: none !important; }
     }
     @media (min-width: 960px) {
       #archiveBtn {
@@ -39,14 +36,15 @@
         top: 2.4rem;
       }
     }
+    .ad-wrapper { margin: 12px 0; min-height: 100px; text-align: center; }
   </style>
 
+  <!-- 只加载一次广告脚本 -->
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1805477885216561"
-       crossorigin="anonymous"></script>
+          crossorigin="anonymous"></script>
 </head>
 <body>
   <div class="x-layout">
-    <!-- 左侧导航（仅电脑端显示） -->
     <aside class="left-rail">
       <a href="index.html" class="brand-mark" title="首页">🍉</a>
       <nav class="nav-list">
@@ -73,7 +71,6 @@
       </nav>
     </aside>
 
-    <!-- 中间内容区 -->
     <div class="main-feed">
       <header class="original-header">
         <h1 style="margin:0;"><a href="index.html" class="brand-link">娱乐圈今日大瓜</a></h1>
@@ -81,23 +78,19 @@
         <div class="search-bar">
           <input type="text" id="searchInput" placeholder="炎搜一下，发现大🍉...">
         </div>
-        <!-- 手机端左上角归档按钮（与右侧西瓜按钮对应） -->
         <a id="archiveBtn" href="https://a169.org" target="_blank" rel="noopener noreferrer" title="归档">📁</a>
         <button id="refreshBtn" type="button" title="换一批">🍉</button>
       </header>
 
-      <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1805477885216561"
-           crossorigin="anonymous"></script>
-      <!-- 吃瓜X -->
-      <ins class="adsbygoogle"
-           style="display:block"
-           data-ad-client="ca-pub-1805477885216561"
-           data-ad-slot="4868934169"
-           data-ad-format="auto"
-           data-full-width-responsive="true"></ins>
-      <script>
-           (adsbygoogle = window.adsbygoogle || []).push({});
-      </script>
+      <!-- 顶部广告（优先加载） -->
+      <div class="ad-wrapper">
+        <ins class="adsbygoogle"
+             style="display:block"
+             data-ad-client="ca-pub-1805477885216561"
+             data-ad-slot="4868934169"
+             data-ad-format="auto"
+             data-full-width-responsive="true"></ins>
+      </div>
 
       <div id="updateToast" style="display:none; position:fixed; top:70px; left:50%; transform:translateX(-50%); background:#333; color:#fff; padding:8px 16px; border-radius:20px; font-size:13px; z-index:9999; pointer-events:none;">已更新</div>
 
@@ -121,9 +114,7 @@
       </footer>
     </div>
 
-    <!-- 右侧栏（统一一个） -->
     <aside class="right-rail">
-      <!-- 炎搜Top -->
       <div style="padding: 12px; background: #1a1a1a; border-radius: 12px;">
         <div style="font-size: 15px; font-weight: 600; margin-bottom: 10px; color: #fff;">炎搜Top🔥</div>
         <div style="display: flex; flex-direction: column; gap: 8px;">
@@ -140,7 +131,6 @@
         </div>
       </div>
 
-      <!-- 抓马Top -->
       <div style="padding: 12px; background: #1a1a1a; border-radius: 12px;">
         <div style="font-size: 15px; font-weight: 600; margin-bottom: 10px; color: #fff;">抓马Top🔥</div>
         <div style="display: flex; flex-direction: column; gap: 8px;">
@@ -164,39 +154,28 @@
 
       <div class="x-accounts">
         <a href="https://x.com/btc1860" target="_blank" rel="noopener noreferrer" class="x-account">
-          <img src="https://pbs.twimg.com/profile_images/2111485089356115968/211wHrl5.jpg" 
-               alt="btc1860" class="x-avatar"
-               onerror="this.src='https://abs.twimg.com/sticky/default_profile_images/default_profile_400x400.png'">
+          <img src="https://pbs.twimg.com/profile_images/2111485089356115968/211wHrl5.jpg" alt="btc1860" class="x-avatar" onerror="this.src='https://abs.twimg.com/sticky/default_profile_images/default_profile_400x400.png'">
           <div class="x-info">
             <div class="x-name">周树人</div>
             <div class="x-handle">@btc1860</div>
           </div>
         </a>
-
         <a href="https://x.com/luziyex" target="_blank" rel="noopener noreferrer" class="x-account">
-          <img src="https://pbs.twimg.com/profile_images/2124864471499943936/6-MFzuE5.jpg" 
-               alt="luziyex" class="x-avatar"
-               onerror="this.src='https://abs.twimg.com/sticky/default_profile_images/default_profile_400x400.png'">
+          <img src="https://pbs.twimg.com/profile_images/2124864471499943936/6-MFzuE5.jpg" alt="luziyex" class="x-avatar" onerror="this.src='https://abs.twimg.com/sticky/default_profile_images/default_profile_400x400.png'">
           <div class="x-info">
             <div class="x-name">路子野</div>
             <div class="x-handle">@luziyex</div>
           </div>
         </a>
-
         <a href="https://x.com/xiangcaomeiyuan" target="_blank" rel="noopener noreferrer" class="x-account">
-          <img src="https://pbs.twimg.com/profile_images/2124678019147251712/763Y_BDi.jpg" 
-               alt="xiangcaomeiyuan" class="x-avatar"
-               onerror="this.src='https://abs.twimg.com/sticky/default_profile_images/default_profile_400x400.png'">
+          <img src="https://pbs.twimg.com/profile_images/2124678019147251712/763Y_BDi.jpg" alt="xiangcaomeiyuan" class="x-avatar" onerror="this.src='https://abs.twimg.com/sticky/default_profile_images/default_profile_400x400.png'">
           <div class="x-info">
             <div class="x-name">香草美元_XCB</div>
             <div class="x-handle">@xiangcaomeiyuan</div>
           </div>
         </a>
-
         <a href="https://x.com/chigua1188" target="_blank" rel="noopener noreferrer" class="x-account">
-          <img src="https://pbs.twimg.com/profile_images/2135278025638027265/MYWAW4D0_400x400.jpg" 
-               alt="chigua1188" class="x-avatar"
-               onerror="this.src='https://abs.twimg.com/sticky/default_profile_images/default_profile_400x400.png'">
+          <img src="https://pbs.twimg.com/profile_images/2135278025638027265/MYWAW4D0_400x400.jpg" alt="chigua1188" class="x-avatar" onerror="this.src='https://abs.twimg.com/sticky/default_profile_images/default_profile_400x400.png'">
           <div class="x-info">
             <div class="x-name">八卦姬</div>
             <div class="x-handle">@chigua1188</div>
@@ -210,20 +189,41 @@
     </aside>
   </div>
 
-  <script src="app.js"></script>
-
-  <div style="text-align: center;">
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1805477885216561"
-       crossorigin="anonymous"></script>
+  <!-- 底部广告 -->
+  <div class="ad-wrapper" style="max-width:900px;margin:20px auto;">
     <ins class="adsbygoogle"
          style="display:block"
          data-ad-client="ca-pub-1805477885216561"
          data-ad-slot="4868934169"
          data-ad-format="auto"
          data-full-width-responsive="true"></ins>
-    <script>
-         (adsbygoogle = window.adsbygoogle || []).push({});
-    </script>
   </div>
+
+  <script src="app.js"></script>
+
+  <!-- 广告初始化（带重试） -->
+  <script>
+    function initAds(retry = 0) {
+      const ads = document.querySelectorAll('.adsbygoogle:not([data-adsbygoogle-status])');
+      if (!ads.length) return;
+
+      if (typeof adsbygoogle === 'undefined') {
+        if (retry < 8) setTimeout(() => initAds(retry + 1), 400);
+        return;
+      }
+
+      ads.forEach(ad => {
+        try {
+          (adsbygoogle = window.adsbygoogle || []).push({});
+        } catch (e) {}
+      });
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => initAds());
+    } else {
+      initAds();
+    }
+  </script>
 </body>
 </html>
