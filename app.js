@@ -1,17 +1,19 @@
-// ========== 优化版 app.js ==========
-// 1. 使用 JSON 批次（更快解析）
-// 2. 使用 IndexedDB 缓存详情（比 localStorage 更强）
-// 3. 注册 Service Worker 做资源缓存
+// ========== 优化版 app.js（已修复搜索） ==========
+// 1. 使用 JSON 批次 + IndexedDB 缓存
+// 2. 完整搜索功能（支持 ?q= 参数 + 搜索框）
+// 3. 注册 Service Worker
 
 const PAGE_SIZE = 50;
-const BATCH_COUNT = 27;
+const BATCH_COUNT = 30;   // batch_00 ~ batch_26
 
 const DB_NAME = 'ylq_db';
 const DB_VERSION = 1;
 const STORE_DETAIL = 'details';
 const STORE_BATCHES = 'batches';
 
-let allEntries = [];
+let allEntries = [];          // 当前展示的数据
+let allDataCache = null;     // 全部数据缓存（搜索用）
+let currentQuery = '';
 let dbPromise = null;
 
 // ========== IndexedDB ==========
@@ -81,7 +83,11 @@ async function idbPutBatch(index, data) {
 // ========== 工具函数 ==========
 function escapeHtml(str) {
   if (!str) return '';
-  return String(str).replace(/&/g, '&').replace(/</g, '<').replace(/>/g, '>').replace(/"/g, '"');
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 function getUserTargetLang() {
@@ -103,7 +109,10 @@ async function translateText(text, targetLang = 'en') {
     const data = await res.json();
     if (data?.[0]) {
       const t = data[0].map(i => i[0]).join('');
-      if (t) { translationCache.set(key, t); return t; }
+      if (t) {
+        translationCache.set(key, t);
+        return t;
+      }
     }
   } catch {}
   return null;
@@ -112,10 +121,14 @@ async function translateText(text, targetLang = 'en') {
 function getShownBatches() {
   try {
     return new Set(JSON.parse(localStorage.getItem('ylq_shown_batches') || '[]'));
-  } catch { return new Set(); }
+  } catch {
+    return new Set();
+  }
 }
 function saveShownBatches(set) {
-  try { localStorage.setItem('ylq_shown_batches', JSON.stringify([...set])); } catch {}
+  try {
+    localStorage.setItem('ylq_shown_batches', JSON.stringify([...set]));
+  } catch {}
 }
 
 function pickRandomBatchIndex() {
@@ -124,7 +137,7 @@ function pickRandomBatchIndex() {
   for (let i = 0; i < BATCH_COUNT; i++) if (!shown.has(i)) available.push(i);
   if (!available.length) {
     shown.clear();
-    available = Array.from({length: BATCH_COUNT}, (_, i) => i);
+    available = Array.from({ length: BATCH_COUNT }, (_, i) => i);
   }
   const idx = available[Math.floor(Math.random() * available.length)];
   shown.add(idx);
@@ -133,7 +146,6 @@ function pickRandomBatchIndex() {
 }
 
 async function fetchBatch(index) {
-  // 优先 IndexedDB
   const cached = await idbGetBatch(index);
   if (cached) return cached;
 
@@ -145,9 +157,94 @@ async function fetchBatch(index) {
   return data;
 }
 
+// ========== 搜索相关 ==========
+async function loadAllData() {
+  if (allDataCache) return allDataCache;
+
+  const container = document.getElementById('entriesContainer');
+  if (container) {
+    container.innerHTML = `<div class="no-results" style="text-align:center;padding:2rem;color:#888;">
+      <div style="font-size:1.5rem;">🔍</div><div>正在加载全部数据用于搜索...</div></div>`;
+  }
+
+  const promises = [];
+  for (let i = 0; i < BATCH_COUNT; i++) {
+    promises.push(fetchBatch(i).catch(() => []));
+  }
+  const batches = await Promise.all(promises);
+  allDataCache = batches.flat().filter(Boolean);
+  await idbPutDetails(allDataCache);
+  return allDataCache;
+}
+
+function matchEntry(entry, q) {
+  if (!q) return true;
+  const lower = q.toLowerCase();
+  const fields = [
+    entry.person || '',
+    entry.title || '',
+    entry.summary || '',
+    (entry.tags || []).join(' ')
+  ].join(' ').toLowerCase();
+  return fields.includes(lower);
+}
+
+async function doSearch(query) {
+  currentQuery = (query || '').trim();
+  const input = document.getElementById('searchInput');
+  if (input && input.value !== currentQuery) input.value = currentQuery;
+
+  // 更新 URL（不刷新页面）
+  const url = new URL(window.location);
+  if (currentQuery) {
+    url.searchParams.set('q', currentQuery);
+  } else {
+    url.searchParams.delete('q');
+  }
+  history.replaceState(null, '', url);
+
+  if (!currentQuery) {
+    // 清空搜索 → 回到随机批次
+    allDataCache = null; // 可选：保留缓存
+    await loadData();
+    return;
+  }
+
+  try {
+    const all = await loadAllData();
+    const results = all.filter(e => matchEntry(e, currentQuery));
+    allEntries = results;
+    renderEntries(results, true, currentQuery);
+
+    const sentinel = document.getElementById('loadMoreSentinel');
+    if (sentinel) {
+      sentinel.innerHTML = results.length
+        ? `<div class="page-info">找到 ${results.length} 条关于「${escapeHtml(currentQuery)}」的结果</div>`
+        : `<div class="page-info">没有找到「${escapeHtml(currentQuery)}」相关内容</div>`;
+    }
+  } catch (e) {
+    console.error(e);
+    const container = document.getElementById('entriesContainer');
+    if (container) {
+      container.innerHTML = `<div class="no-results" style="text-align:center;padding:3rem 1rem;color:#888;">
+        <div style="font-size:2.5rem;">🍉</div><div>搜索失败，请稍后重试</div></div>`;
+    }
+  }
+}
+
+// ========== 渲染 ==========
 function renderEntries(entries, isSearch = false, query = '') {
   const container = document.getElementById('entriesContainer');
   if (!container) return;
+
+  if (!entries || !entries.length) {
+    container.innerHTML = `<div class="no-results" style="text-align:center;padding:3rem 1rem;color:#888;">
+      <div style="font-size:2.5rem;">🍉</div>
+      <div>${isSearch ? '没有找到相关内容' : '暂无数据'}</div>
+    </div>`;
+    return;
+  }
+
   container.innerHTML = entries.map(entry => {
     const detailUrl = `detail.html?id=${encodeURIComponent(entry.id)}`;
     const hoursAgo = Math.floor(Math.random() * 20) + 1;
@@ -197,7 +294,7 @@ async function handleTranslateClick(e) {
     btn.textContent = '🌐 收起翻译';
   } else {
     btn.textContent = '翻译失败';
-    setTimeout(() => btn.textContent = '🌐 翻译', 2000);
+    setTimeout(() => (btn.textContent = '🌐 翻译'), 2000);
   }
 }
 
@@ -220,13 +317,19 @@ async function loadData(forceNew = false) {
   const sentinel = document.getElementById('loadMoreSentinel');
   if (forceNew) showUpdateToast('换一批中...');
 
+  // 如果当前有搜索词，优先走搜索
+  if (currentQuery) {
+    await doSearch(currentQuery);
+    return;
+  }
+
   try {
     const idx = pickRandomBatchIndex();
     const batch = await fetchBatch(idx);
     if (!batch || !batch.length) throw new Error('empty');
 
     allEntries = batch;
-    await idbPutDetails(batch);           // 立即写入详情缓存
+    await idbPutDetails(batch);
     renderEntries(batch);
 
     if (sentinel) sentinel.innerHTML = `<div class="page-info">已加载批次 ${idx + 1}/${BATCH_COUNT}</div>`;
@@ -247,7 +350,7 @@ function showUpdateToast(msg) {
   if (!toast) return;
   toast.textContent = msg;
   toast.style.display = 'block';
-  setTimeout(() => toast.style.display = 'none', 1500);
+  setTimeout(() => (toast.style.display = 'none'), 1500);
 }
 
 // ========== Service Worker ==========
@@ -257,16 +360,68 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+// ========== 初始化 ==========
 document.addEventListener('DOMContentLoaded', () => {
-  loadData();
-  const refreshBtn = document.getElementById('refreshBtn');
-  if (refreshBtn) refreshBtn.addEventListener('click', () => loadData(true));
+  // 1. 读取 URL 参数
+  const params = new URLSearchParams(window.location.search);
+  const q = params.get('q') || '';
+  currentQuery = q.trim();
 
-  // 下拉刷新
+  const searchInput = document.getElementById('searchInput');
+  if (searchInput) {
+    searchInput.value = currentQuery;
+
+    // 回车搜索
+    searchInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        doSearch(searchInput.value);
+      }
+    });
+
+    // 输入防抖搜索（可选，想更实时就打开）
+    let debounceTimer;
+    searchInput.addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        // 只有清空时才自动触发，避免输入过程中频繁加载
+        if (!searchInput.value.trim()) {
+          doSearch('');
+        }
+      }, 400);
+    });
+  }
+
+  // 2. 初始加载
+  if (currentQuery) {
+    doSearch(currentQuery);
+  } else {
+    loadData();
+  }
+
+  // 3. 刷新按钮
+  const refreshBtn = document.getElementById('refreshBtn');
+  if (refreshBtn) {
+    refreshBtn.addEventListener('click', () => {
+      if (currentQuery) {
+        // 搜索模式下刷新 = 重新搜索
+        doSearch(currentQuery);
+      } else {
+        loadData(true);
+      }
+    });
+  }
+
+  // 4. 下拉刷新
   let startY = 0;
-  document.addEventListener('touchstart', e => { startY = e.touches[0].clientY; }, { passive: true });
+  document.addEventListener('touchstart', e => {
+    startY = e.touches[0].clientY;
+  }, { passive: true });
   document.addEventListener('touchend', e => {
-    if (e.changedTouches[0].clientY - startY > 80 && window.scrollY < 10) loadData(true);
+    if (e.changedTouches[0].clientY - startY > 80 && window.scrollY < 10) {
+      if (currentQuery) doSearch(currentQuery);
+      else loadData(true);
+    }
   }, { passive: true });
 });
 

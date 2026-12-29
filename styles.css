@@ -1,12 +1,41 @@
 :root {
-  --bg: #000000;
-  --card: #16181c;
-  --text: #e7e9ea;
-  --muted: #71767b;
+  color-scheme: light dark;
+
+  /* 白天默认（浅色） */
+  --bg: #ffffff;
+  --card: #f7f9f9;
+  --text: #0f1419;
+  --muted: #536471;
   --accent: #1d9bf0;
   --accent-hover: #1a8cd8;
-  --border: #2f3336;
-  --hover: rgba(231, 233, 234, 0.1);
+  --border: #eff3f4;
+  --hover: rgba(15, 20, 25, 0.08);
+  --header-bg: rgba(255, 255, 255, 0.85);
+  --btn-bg: rgba(255, 255, 255, 0.85);
+  --toast-bg: rgba(255, 255, 255, 0.96);
+  --toast-color: #0f1419;
+  --banner-bg: rgba(247, 249, 249, 0.92);
+  --banner-color: #0f1419;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* 晚上（深色，跟推特一致） */
+    --bg: #000000;
+    --card: #16181c;
+    --text: #e7e9ea;
+    --muted: #71767b;
+    --accent: #1d9bf0;
+    --accent-hover: #1a8cd8;
+    --border: #2f3336;
+    --hover: rgba(231, 233, 234, 0.1);
+    --header-bg: rgba(0, 0, 0, 0.85);
+    --btn-bg: rgba(15, 15, 15, 0.85);
+    --toast-bg: rgba(30, 30, 30, 0.96);
+    --toast-color: #eee;
+    --banner-bg: rgba(27, 34, 44, 0.92);
+    --banner-color: #e8e8e8;
+  }
 }
 
 * {
@@ -111,12 +140,12 @@ main {
   align-items: center;
   justify-content: center;
   gap: 0.6rem;
-  background: rgba(27, 34, 44, 0.92);
+  background: var(--banner-bg);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(29, 155, 240, 0.55);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-  color: #e8e8e8;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  color: var(--banner-color);
   padding: 0.8rem 1.2rem;
   border-radius: 999px;
   max-width: 460px;
@@ -128,20 +157,13 @@ main {
 }
 
 .new-posts-banner:hover {
-  background: rgba(33, 43, 56, 0.96);
   border-color: #1d9bf0;
   box-shadow: 0 10px 28px rgba(29, 155, 240, 0.22);
   transform: translateY(-1px);
 }
 
 .new-posts-banner.active-filter {
-  background: rgba(36, 28, 28, 0.92);
   border-color: rgba(255, 107, 107, 0.55);
-}
-
-.new-posts-banner.active-filter:hover {
-  background: rgba(46, 34, 34, 0.96);
-  border-color: var(--accent);
 }
 
 .new-posts-dot {
@@ -182,7 +204,7 @@ main {
 }
 
 .entry:hover {
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--hover);
 }
 
 .entry-new {
@@ -481,7 +503,7 @@ footer {
 .detail-summary,
 .detail-content {
   font-size: 15px;
-  line-height: 20px;          /* X 帖子正文常用行高 */
+  line-height: 20px;
   font-weight: 400;
   letter-spacing: normal;
   color: var(--text);
@@ -507,7 +529,7 @@ footer {
 .detail-publish {
   margin-top: 12px;
   font-size: 0.85rem;
-  color: #888;
+  color: var(--muted);
 }
 
 .no-results {
@@ -549,7 +571,7 @@ footer {
   justify-content: center;
   gap: 0.5rem;
   height: 50px;
-  background: rgba(15, 15, 15, 0.95);
+  background: var(--btn-bg);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   color: var(--muted);
@@ -582,7 +604,7 @@ footer {
   font-size: 0.85rem;
   color: #1d9bf0;
   background: transparent;
-  border: 1px solid #333;
+  border: 1px solid var(--border);
   border-radius: 999px;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -601,17 +623,17 @@ footer {
 .translation-box {
   margin-top: 0.75rem;
   padding: 0.8rem 1rem;
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--hover);
   border-left: 3px solid #1d9bf0;
   border-radius: 0 8px 8px 0;
   font-size: 0.95rem;
   line-height: 1.65;
-  color: #e8e8e8;
+  color: var(--text);
 }
 
 .translation-box .trans-label {
   font-size: 0.78rem;
-  color: #888;
+  color: var(--muted);
   margin-bottom: 0.4rem;
   display: flex;
   justify-content: space-between;
@@ -630,7 +652,7 @@ footer {
 
 .entry-read .entry-title a,
 .entry-read .summary-link {
-  color: #888 !important;
+  color: var(--muted) !important;
   opacity: 0.7;
 }
 .entry-read {
@@ -646,7 +668,7 @@ header {
   top: 1.2rem;
   right: 1rem;
   z-index: 1000;
-  background: rgba(15, 15, 15, 0.85);
+  background: var(--btn-bg);
   border: none;
   border-radius: 50%;
   width: 44px;
@@ -658,7 +680,8 @@ header {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  color: var(--text);
 }
 
 @media (min-width: 960px) {
@@ -719,7 +742,7 @@ header {
     position: sticky;
     top: 0;
     z-index: 20;
-    background: rgba(0, 0, 0, 0.85);
+    background: var(--header-bg);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--border);
@@ -746,7 +769,7 @@ header {
   transition: background 0.15s;
 }
 .brand-mark:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--hover);
 }
 
 .nav-list {
@@ -791,6 +814,7 @@ header {
   font-size: 18px;
   font-weight: 700;
   padding: 8px 4px;
+  color: var(--text);
 }
 .x-logo {
   font-size: 22px;
@@ -817,7 +841,7 @@ header {
   transition: background 0.15s;
 }
 .x-account:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--hover);
 }
 .x-account.empty {
   opacity: 0.45;
@@ -829,7 +853,7 @@ header {
   height: 48px;
   border-radius: 50%;
   object-fit: cover;
-  background: #333;
+  background: var(--card);
   flex-shrink: 0;
 }
 
@@ -856,7 +880,7 @@ header {
 .view-count-line {
   margin: 0.35rem 0 0.9rem;
   font-size: 0.9rem;
-  color: #888;
+  color: var(--muted);
 }
 
 .view-count-line .view-count {
@@ -868,13 +892,13 @@ header {
   top: 64px;
   right: 12px;
   z-index: 3000;
-  background: rgba(30, 30, 30, 0.96);
-  color: #eee;
+  background: var(--toast-bg);
+  color: var(--toast-color);
   padding: 10px 14px;
   border-radius: 12px;
   font-size: 0.88rem;
-  border: 1px solid #444;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
   opacity: 0;
   transform: translateY(-8px);
   pointer-events: none;
@@ -941,7 +965,7 @@ header {
   line-height: 1;
 }
 
-/* 右侧两个 Top 卡片统一大小 */
+/* 右侧两个 Top 卡片 */
 .side-card {
   background: var(--card);
   border: 1px solid var(--border);

@@ -18,7 +18,6 @@
     .ad-wrapper { margin: 1rem 0 1.5rem; text-align: center; min-height: 100px; }
   </style>
 
-  <!-- 只加载一次广告脚本 -->
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1805477885216561"
           crossorigin="anonymous"></script>
 </head>
@@ -94,14 +93,23 @@
       </footer>
     </div>
 
-    <!-- 右侧栏 -->
+    <!-- 右侧栏：推荐 + 广告 -->
     <aside class="right-rail">
       <div class="x-sidebar-header">
         <span class="x-logo">𝕏</span>
         <span>推荐</span>
       </div>
 
-      <div class="ad-wrapper" style="margin-top:12px;">
+      <div class="ad-wrapper" style="margin-top:12px; min-height:280px;">
+        <ins class="adsbygoogle"
+             style="display:block; text-align:center;"
+             data-ad-layout="in-article"
+             data-ad-format="fluid"
+             data-ad-client="ca-pub-1805477885216561"
+             data-ad-slot="8781388318"></ins>
+      </div>
+
+      <div class="ad-wrapper" style="margin-top:12px; min-height:280px;">
         <ins class="adsbygoogle"
              style="display:block; text-align:center;"
              data-ad-layout="in-article"
@@ -143,7 +151,6 @@
 
       window.scrollTo({ top: 0, behavior: 'smooth' });
 
-      // 切换文章后重新尝试加载广告
       setTimeout(initAds, 300);
     }
 
@@ -160,7 +167,6 @@
 
     loadArticles();
 
-    // 广告初始化（带重试）
     function initAds(retry = 0) {
       const ads = document.querySelectorAll('.adsbygoogle:not([data-adsbygoogle-status])');
       if (!ads.length) return;

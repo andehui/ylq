@@ -14,7 +14,7 @@
       top: 1.2rem;
       left: 1rem;
       z-index: 1000;
-      background: rgba(15, 15, 15, 0.85);
+      background: var(--btn-bg);
       border: none;
       border-radius: 50%;
       width: 44px;
@@ -24,8 +24,8 @@
       align-items: center;
       justify-content: center;
       text-decoration: none;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-      color: inherit;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+      color: var(--text);
     }
     @media (min-width: 1100px) {
       #archiveBtn { display: none !important; }
@@ -92,16 +92,16 @@
              data-full-width-responsive="true"></ins>
       </div>
 
-      <div id="updateToast" style="display:none; position:fixed; top:70px; left:50%; transform:translateX(-50%); background:#333; color:#fff; padding:8px 16px; border-radius:20px; font-size:13px; z-index:9999; pointer-events:none;">已更新</div>
+      <div id="updateToast" style="display:none; position:fixed; top:70px; left:50%; transform:translateX(-50%); background:var(--toast-bg); color:var(--toast-color); padding:8px 16px; border-radius:20px; font-size:13px; z-index:9999; pointer-events:none; border:1px solid var(--border);">已更新</div>
 
       <main>
         <div id="newPostsBanner" class="new-posts-banner" style="display: none;" role="button" tabindex="0"></div>
         <div id="entriesContainer" class="entries"></div>
-        <div id="loadMoreSentinel" style="height:40px;display:flex;align-items:center;justify-content:center;color:#666;font-size:0.85rem;"></div>
+        <div id="loadMoreSentinel" style="height:40px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:0.85rem;"></div>
       </main>
 
       <footer>
-        <div style="font-size:12px; color:#555; line-height:1.6; margin:16px 0; text-align:center;">
+        <div style="font-size:12px; color:var(--muted); line-height:1.6; margin:16px 0; text-align:center;">
           热门关键词：内娱八卦、娱乐圈动态、明星恋情、综艺节目、剧集排播、饭圈消息、杨幂、迪丽热巴、赵丽颖、肖战、王一博、易烊千玺、白鹿、周深、关晓彤、杨紫、李现、陈伟霆、Angelababy、黄晓明、张艺兴、王俊凯、王源、TFBOYS、张凌赫、田曦薇、赵露思、王楚然、热搜话题、吃瓜
         </div>
         <div class="social-links">
@@ -115,35 +115,35 @@
     </div>
 
     <aside class="right-rail">
-      <div style="padding: 12px; background: #1a1a1a; border-radius: 12px;">
-        <div style="font-size: 15px; font-weight: 600; margin-bottom: 10px; color: #fff;">炎搜Top🔥</div>
-        <div style="display: flex; flex-direction: column; gap: 8px;">
-          <a href="index.html?q=张凌赫" class="hot-search-item" style="color: #1d9bf0; text-decoration: none; font-size: 14px;">1. 张凌赫</a>
-          <a href="index.html?q=田曦薇" class="hot-search-item" style="color: #1d9bf0; text-decoration: none; font-size: 14px;">2. 田曦薇</a>
-          <a href="index.html?q=杨幂" class="hot-search-item" style="color: #1d9bf0; text-decoration: none; font-size: 14px;">3. 杨幂</a>
-          <a href="index.html?q=赵露思" class="hot-search-item" style="color: #1d9bf0; text-decoration: none; font-size: 14px;">4. 赵露思</a>
-          <a href="index.html?q=王楚然" class="hot-search-item" style="color: #1d9bf0; text-decoration: none; font-size: 14px;">5. 王楚然</a>
-          <a href="index.html?q=虞书欣" class="hot-search-item" style="color: #1d9bf0; text-decoration: none; font-size: 14px;">6. 虞书欣</a>
-          <a href="index.html?q=谷爱凌" class="hot-search-item" style="color: #1d9bf0; text-decoration: none; font-size: 14px;">7. 谷爱凌</a>
-          <a href="index.html?q=Angelababy" class="hot-search-item" style="color: #1d9bf0; text-decoration: none; font-size: 14px;">8. Angelababy</a>
-          <a href="index.html?q=赵丽颖" class="hot-search-item" style="color: #1d9bf0; text-decoration: none; font-size: 14px;">9. 赵丽颖</a>
-          <a href="index.html?q=肖战" class="hot-search-item" style="color: #1d9bf0; text-decoration: none; font-size: 14px;">10. 肖战</a>
+      <div class="side-card">
+        <div class="side-card-title">炎搜Top🔥</div>
+        <div class="side-card-list">
+          <a href="index.html?q=张凌赫" class="hot-search-item">1. 张凌赫</a>
+          <a href="index.html?q=田曦薇" class="hot-search-item">2. 田曦薇</a>
+          <a href="index.html?q=杨幂" class="hot-search-item">3. 杨幂</a>
+          <a href="index.html?q=赵露思" class="hot-search-item">4. 赵露思</a>
+          <a href="index.html?q=王楚然" class="hot-search-item">5. 王楚然</a>
+          <a href="index.html?q=虞书欣" class="hot-search-item">6. 虞书欣</a>
+          <a href="index.html?q=谷爱凌" class="hot-search-item">7. 谷爱凌</a>
+          <a href="index.html?q=Angelababy" class="hot-search-item">8. Angelababy</a>
+          <a href="index.html?q=赵丽颖" class="hot-search-item">9. 赵丽颖</a>
+          <a href="index.html?q=肖战" class="hot-search-item">10. 肖战</a>
         </div>
       </div>
 
-      <div style="padding: 12px; background: #1a1a1a; border-radius: 12px;">
-        <div style="font-size: 15px; font-weight: 600; margin-bottom: 10px; color: #fff;">抓马Top🔥</div>
-        <div style="display: flex; flex-direction: column; gap: 8px;">
-          <a href="https://x.a169.org/detail.html?id=39" class="hot-search-item" style="color: #1d9bf0; text-decoration: none; font-size: 14px;">1，荣梓杉嫖娼约炮上瘾</a>
-          <a href="https://x.a169.org/detail.html?id=178" class="hot-search-item" style="color: #1d9bf0; text-decoration: none; font-size: 14px;">2. 范冰冰是妈妈还是姐姐</a>
-          <a href="https://x.a169.org/detail.html?id=940" class="hot-search-item" style="color: #1d9bf0; text-decoration: none; font-size: 14px;">3. 张凌赫跟白鹿跟虞书欣…</a>
-          <a href="https://x.a169.org/detail.html?id=61" class="hot-search-item" style="color: #1d9bf0; text-decoration: none; font-size: 14px;">4，邓紫棋正式开启备孕</a>
-          <a href="https://x.a169.org/detail.html?id=194" class="hot-search-item" style="color: #1d9bf0; text-decoration: none; font-size: 14px;">5. 马天宇私下自闭了一样</a>
-          <a href="https://x.a169.org/detail.html?id=38" class="hot-search-item" style="color: #1d9bf0; text-decoration: none; font-size: 14px;">6. 周震南与女舞蹈老师...</a>
-          <a href="https://x.a169.org/detail.html?id=33" class="hot-search-item" style="color: #1d9bf0; text-decoration: none; font-size: 14px;">7，黄景瑜专挑二十年轻女孩</a>
-          <a href="https://x.a169.org/detail.html?id=239" class="hot-search-item" style="color: #1d9bf0; text-decoration: none; font-size: 14px;">8. Angelababy已降至乏人问津</a>
-          <a href="index.html?q=赵丽颖" class="hot-search-item" style="color: #1d9bf0; text-decoration: none; font-size: 14px;">9. 赵丽颖最新热点</a>
-          <a href="index.html?q=肖战" class="hot-search-item" style="color: #1d9bf0; text-decoration: none; font-size: 14px;">10. 肖战一些事</a>
+      <div class="side-card">
+        <div class="side-card-title">抓马Top🔥</div>
+        <div class="side-card-list">
+          <a href="https://x.a169.org/detail.html?id=39" class="hot-search-item">1，荣梓杉嫖娼约炮上瘾</a>
+          <a href="https://x.a169.org/detail.html?id=178" class="hot-search-item">2. 范冰冰是妈妈还是姐姐</a>
+          <a href="https://x.a169.org/detail.html?id=940" class="hot-search-item">3. 张凌赫跟白鹿跟虞书欣…</a>
+          <a href="https://x.a169.org/detail.html?id=61" class="hot-search-item">4，邓紫棋正式开启备孕</a>
+          <a href="https://x.a169.org/detail.html?id=194" class="hot-search-item">5. 马天宇私下自闭了一样</a>
+          <a href="https://x.a169.org/detail.html?id=38" class="hot-search-item">6. 周震南与女舞蹈老师...</a>
+          <a href="https://x.a169.org/detail.html?id=33" class="hot-search-item">7，黄景瑜专挑二十年轻女孩</a>
+          <a href="https://x.a169.org/detail.html?id=239" class="hot-search-item">8. Angelababy已降至乏人问津</a>
+          <a href="index.html?q=赵丽颖" class="hot-search-item">9. 赵丽颖最新热点</a>
+          <a href="index.html?q=肖战" class="hot-search-item">10. 肖战一些事</a>
         </div>
       </div>
 
