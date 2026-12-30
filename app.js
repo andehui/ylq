@@ -1,18 +1,20 @@
-// ========== 优化版 app.js（已修复搜索） ==========
+// ========== 优化版 app.js（最终版） ==========
 // 1. 使用 JSON 批次 + IndexedDB 缓存
 // 2. 完整搜索功能（支持 ?q= 参数 + 搜索框）
-// 3. 注册 Service Worker
+// 3. 系统默认语言翻译（越南语等）
+// 4. 更稳定的翻译接口（client=dict-chrome-ex）
+// 5. 注册 Service Worker
 
 const PAGE_SIZE = 50;
-const BATCH_COUNT = 30;   // batch_00 ~ batch_26
+const BATCH_COUNT = 31;
 
 const DB_NAME = 'ylq_db';
 const DB_VERSION = 1;
 const STORE_DETAIL = 'details';
 const STORE_BATCHES = 'batches';
 
-let allEntries = [];          // 当前展示的数据
-let allDataCache = null;     // 全部数据缓存（搜索用）
+let allEntries = [];
+let allDataCache = null;
 let currentQuery = '';
 let dbPromise = null;
 
@@ -91,11 +93,17 @@ function escapeHtml(str) {
 }
 
 function getUserTargetLang() {
-  const lang = (navigator.language || 'en').toLowerCase();
-  if (lang.startsWith('zh')) return 'zh';
-  if (lang.startsWith('ja')) return 'ja';
-  if (lang.startsWith('ko')) return 'ko';
-  return 'en';
+  // 获取系统语言，兼容各种浏览器
+  const lang = (navigator.language || navigator.userLanguage || 'en').toLowerCase();
+  
+  // 取主语言码（vi-VN → vi，zh-CN → zh，en-US → en）
+  const primary = lang.split('-')[0];
+
+  // 中文特殊处理
+  if (primary === 'zh') return 'zh-CN';
+
+  // 其他语言直接返回主语言码（支持越南语 vi、泰语 th、印尼语 id 等）
+  return primary || 'en';
 }
 
 const translationCache = new Map();
@@ -103,9 +111,14 @@ async function translateText(text, targetLang = 'en') {
   if (!text) return '';
   const key = `${targetLang}::${text.slice(0, 300)}`;
   if (translationCache.has(key)) return translationCache.get(key);
+
   try {
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=zh-CN&tl=${targetLang}&dt=t&q=${encodeURIComponent(text)}`;
+    // 使用目前更稳定的 client=dict-chrome-ex
+    const url = `https://translate.googleapis.com/translate_a/single?client=dict-chrome-ex&sl=zh-CN&tl=${targetLang}&dt=t&q=${encodeURIComponent(text)}`;
+    
     const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    
     const data = await res.json();
     if (data?.[0]) {
       const t = data[0].map(i => i[0]).join('');
@@ -114,7 +127,9 @@ async function translateText(text, targetLang = 'en') {
         return t;
       }
     }
-  } catch {}
+  } catch (err) {
+    console.warn('翻译失败:', err);
+  }
   return null;
 }
 
@@ -194,7 +209,6 @@ async function doSearch(query) {
   const input = document.getElementById('searchInput');
   if (input && input.value !== currentQuery) input.value = currentQuery;
 
-  // 更新 URL（不刷新页面）
   const url = new URL(window.location);
   if (currentQuery) {
     url.searchParams.set('q', currentQuery);
@@ -204,8 +218,7 @@ async function doSearch(query) {
   history.replaceState(null, '', url);
 
   if (!currentQuery) {
-    // 清空搜索 → 回到随机批次
-    allDataCache = null; // 可选：保留缓存
+    allDataCache = null;
     await loadData();
     return;
   }
@@ -317,7 +330,6 @@ async function loadData(forceNew = false) {
   const sentinel = document.getElementById('loadMoreSentinel');
   if (forceNew) showUpdateToast('换一批中...');
 
-  // 如果当前有搜索词，优先走搜索
   if (currentQuery) {
     await doSearch(currentQuery);
     return;
@@ -362,7 +374,6 @@ if ('serviceWorker' in navigator) {
 
 // ========== 初始化 ==========
 document.addEventListener('DOMContentLoaded', () => {
-  // 1. 读取 URL 参数
   const params = new URLSearchParams(window.location.search);
   const q = params.get('q') || '';
   currentQuery = q.trim();
@@ -371,7 +382,6 @@ document.addEventListener('DOMContentLoaded', () => {
   if (searchInput) {
     searchInput.value = currentQuery;
 
-    // 回车搜索
     searchInput.addEventListener('keydown', e => {
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -379,12 +389,10 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
 
-    // 输入防抖搜索（可选，想更实时就打开）
     let debounceTimer;
     searchInput.addEventListener('input', () => {
       clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
-        // 只有清空时才自动触发，避免输入过程中频繁加载
         if (!searchInput.value.trim()) {
           doSearch('');
         }
@@ -392,36 +400,20 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 2. 初始加载
   if (currentQuery) {
     doSearch(currentQuery);
   } else {
     loadData();
   }
 
-  // 3. 刷新按钮
   const refreshBtn = document.getElementById('refreshBtn');
-  if (refreshBtn) {
-    refreshBtn.addEventListener('click', () => {
-      if (currentQuery) {
-        // 搜索模式下刷新 = 重新搜索
-        doSearch(currentQuery);
-      } else {
-        loadData(true);
-      }
-    });
-  }
+  if (refreshBtn) refreshBtn.addEventListener('click', () => loadData(true));
 
-  // 4. 下拉刷新
+  // 下拉刷新
   let startY = 0;
-  document.addEventListener('touchstart', e => {
-    startY = e.touches[0].clientY;
-  }, { passive: true });
+  document.addEventListener('touchstart', e => { startY = e.touches[0].clientY; }, { passive: true });
   document.addEventListener('touchend', e => {
-    if (e.changedTouches[0].clientY - startY > 80 && window.scrollY < 10) {
-      if (currentQuery) doSearch(currentQuery);
-      else loadData(true);
-    }
+    if (e.changedTouches[0].clientY - startY > 80 && window.scrollY < 10) loadData(true);
   }, { passive: true });
 });
 

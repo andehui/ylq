@@ -1,10 +1,12 @@
-// ========== 优化版 detail.js ==========
-// 使用 IndexedDB 优先读取，未命中时再从 JSON 批次查找
+// ========== 优化版 detail.js（最终版） ==========
+// 使用 IndexedDB 优先读取
+// 系统默认语言翻译
+// 点击翻译会同时翻译「摘要 + 正文」
 
 const DB_NAME = 'ylq_db';
 const DB_VERSION = 1;
 const STORE_DETAIL = 'details';
-const BATCH_COUNT = 30;
+const BATCH_COUNT = 31;
 
 let dbPromise = null;
 
@@ -52,7 +54,11 @@ async function idbPutDetails(entries) {
 
 function escapeHtml(str) {
   if (!str) return '';
-  return String(str).replace(/&/g, '&').replace(/</g, '<').replace(/>/g, '>').replace(/"/g, '"');
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 function getUpdatedText(entry) {
@@ -87,16 +93,22 @@ function renderDetail(entry) {
   const categoryHtml = entry.category ? `<span>·</span><span>${escapeHtml(entry.category)}</span>` : '';
   const publishHtml = entry.date ? `<div class="detail-publish">发布时间：${escapeHtml(entry.date)}</div>` : '';
 
+  // 把摘要和正文都放进 data-text，方便一起翻译
+  const fullText = (entry.summary || '') + '\n\n' + (entry.content || '');
+
   container.innerHTML = `
     <div class="detail-meta">
       <span>${escapeHtml(entry.person || '')}</span>
       ${categoryHtml}
       ${updatedHtml}
     </div>
-    <div class="detail-summary">${escapeHtml(entry.summary || '')}</div>
-    <button class="translate-btn" data-text="${escapeHtml(entry.summary || '')}">🌐 翻译</button>
+    <div class="detail-summary" id="originalSummary">${escapeHtml(entry.summary || '')}</div>
+    
+    <button class="translate-btn" data-text="${escapeHtml(fullText)}">🌐 翻译全文</button>
     <div class="translation-box" style="display:none;"></div>
-    <div class="detail-content">${escapeHtml(entry.content || '').replace(/\n/g, '<br>')}</div>
+    
+    <div class="detail-content" id="originalContent">${escapeHtml(entry.content || '').replace(/\n/g, '<br>')}</div>
+    
     <div class="detail-tags">
       ${(entry.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')}
     </div>
@@ -106,56 +118,85 @@ function renderDetail(entry) {
   const translateBtn = container.querySelector('.translate-btn');
   if (translateBtn) translateBtn.addEventListener('click', handleTranslateClick);
 
-  // 上下篇简单处理（可后续增强）
   setNavLink(prevEl, null);
   setNavLink(nextEl, null);
 }
 
 const translationCache = new Map();
+
 function getUserTargetLang() {
-  const lang = (navigator.language || 'en').toLowerCase();
-  if (lang.startsWith('zh')) return 'zh';
-  if (lang.startsWith('ja')) return 'ja';
-  if (lang.startsWith('ko')) return 'ko';
-  return 'en';
+  const lang = (navigator.language || navigator.userLanguage || 'en').toLowerCase();
+  const primary = lang.split('-')[0];
+  if (primary === 'zh') return 'zh-CN';
+  return primary || 'en';
 }
+
 async function translateText(text, targetLang = 'en') {
   if (!text) return '';
-  const key = `${targetLang}::${text.slice(0, 300)}`;
+  const key = `${targetLang}::${text.slice(0, 400)}`;
   if (translationCache.has(key)) return translationCache.get(key);
+
   try {
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=zh-CN&tl=${targetLang}&dt=t&q=${encodeURIComponent(text)}`;
+    // 使用更稳定的 client
+    const url = `https://translate.googleapis.com/translate_a/single?client=dict-chrome-ex&sl=zh-CN&tl=${targetLang}&dt=t&q=${encodeURIComponent(text)}`;
+    
     const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    
     const data = await res.json();
     if (data?.[0]) {
       const t = data[0].map(i => i[0]).join('');
-      if (t) { translationCache.set(key, t); return t; }
+      if (t) {
+        translationCache.set(key, t);
+        return t;
+      }
     }
-  } catch {}
+  } catch (err) {
+    console.warn('翻译失败:', err);
+  }
   return null;
 }
+
 async function handleTranslateClick(e) {
   const btn = e.currentTarget;
   const text = btn.dataset.text || '';
   const box = btn.nextElementSibling;
   if (!box) return;
+
+  // 已经翻译过，就切换显示/隐藏
   if (box.dataset.translated === '1') {
-    box.style.display = box.style.display === 'none' ? 'block' : 'none';
-    btn.textContent = box.style.display === 'none' ? '🌐 翻译' : '🌐 收起翻译';
+    const isHidden = box.style.display === 'none';
+    box.style.display = isHidden ? 'block' : 'none';
+    btn.textContent = isHidden ? '🌐 收起翻译' : '🌐 翻译全文';
     return;
   }
+
   btn.classList.add('loading');
   btn.textContent = '翻译中...';
+
   const translated = await translateText(text, getUserTargetLang());
+  
   btn.classList.remove('loading');
+
   if (translated) {
-    box.innerHTML = `<div>${escapeHtml(translated)}</div>`;
+    // 把翻译结果按换行拆分，尽量还原摘要和正文
+    const parts = translated.split(/\n\n+/);
+    let html = '';
+    
+    if (parts.length >= 2) {
+      html += `<div style="margin-bottom:12px; font-weight:500;">${escapeHtml(parts[0])}</div>`;
+      html += `<div style="line-height:1.7;">${escapeHtml(parts.slice(1).join('\n\n')).replace(/\n/g, '<br>')}</div>`;
+    } else {
+      html = `<div style="line-height:1.7;">${escapeHtml(translated).replace(/\n/g, '<br>')}</div>`;
+    }
+
+    box.innerHTML = html;
     box.style.display = 'block';
     box.dataset.translated = '1';
     btn.textContent = '🌐 收起翻译';
   } else {
     btn.textContent = '翻译失败';
-    setTimeout(() => btn.textContent = '🌐 翻译', 2000);
+    setTimeout(() => btn.textContent = '🌐 翻译全文', 2000);
   }
 }
 
@@ -187,7 +228,7 @@ async function loadDetail() {
     return;
   }
 
-  // 1. IndexedDB 优先（秒开）
+  // IndexedDB 优先
   const cached = await idbGetDetail(id);
   if (cached) {
     renderDetail(cached);
