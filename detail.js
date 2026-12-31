@@ -2,6 +2,7 @@
 // 使用 IndexedDB 优先读取
 // 系统默认语言翻译
 // 点击翻译会同时翻译「摘要 + 正文」
+// 大段落自动加间距（对齐推特正文风格）
 
 const DB_NAME = 'ylq_db';
 const DB_VERSION = 1;
@@ -61,6 +62,18 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+/** 把正文按空行拆成段落，大段落之间自动留空（对齐推特） */
+function formatContent(text) {
+  if (!text) return '';
+  return escapeHtml(text)
+    .split(/\n\s*\n+/)
+    .map(p => {
+      const inner = p.replace(/\n/g, '<br>');
+      return `<p>${inner}</p>`;
+    })
+    .join('');
+}
+
 function getUpdatedText(entry) {
   const raw = (entry.updated || entry.date || '').trim();
   return raw ? `更新 ${escapeHtml(raw)}` : '';
@@ -107,7 +120,7 @@ function renderDetail(entry) {
     <button class="translate-btn" data-text="${escapeHtml(fullText)}">🌐 翻译全文</button>
     <div class="translation-box" style="display:none;"></div>
     
-    <div class="detail-content" id="originalContent">${escapeHtml(entry.content || '').replace(/\n/g, '<br>')}</div>
+    <div class="detail-content" id="originalContent">${formatContent(entry.content || '')}</div>
     
     <div class="detail-tags">
       ${(entry.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')}

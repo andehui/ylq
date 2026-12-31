@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍉</text></svg>">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>文章 · 娱乐圈今日大瓜</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .article-list { display: flex; flex-direction: column; gap: 12px; }
+    .article-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .article-item:hover { background: var(--hover); }
+    .article-item h3 { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
+    .article-item .meta { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+    .article-item .excerpt {
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text);
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .detail-view { display: none; }
+    .detail-view.show { display: block; }
+    .back-to-list {
+      background: none;
+      border: none;
+      color: var(--accent);
+      font-size: 15px;
+      cursor: pointer;
+      margin-bottom: 12px;
+      padding: 0;
+    }
+    .ad-wrapper { margin: 12px 0; min-height: 100px; text-align: center; }
+  </style>
+
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1805477885216561"
+          crossorigin="anonymous"></script>
+</head>
+<body>
+  <div class="x-layout">
+    <aside class="left-rail">
+      <a href="index.html" class="brand-mark" title="首页">🍉</a>
+      <nav class="nav-list">
+        <a href="index.html" class="nav-item">
+          <span class="nav-icon">🏠</span>
+          <span class="nav-label">首页</span>
+        </a>
+        <a href="articles.html" class="nav-item active">
+          <span class="nav-icon">📝</span>
+          <span class="nav-label">文章</span>
+        </a>
+        <a href="https://a169.org" class="nav-item" target="_blank" rel="noopener noreferrer">
+          <span class="nav-icon">📁</span>
+          <span class="nav-label">归档</span>
+        </a>
+        <a href="#" class="nav-item" onclick="return false;">
+          <span class="nav-icon">⭐</span>
+          <span class="nav-label">用户</span>
+        </a>
+        <a href="#" class="nav-item" onclick="return false;">
+          <span class="nav-icon">⚙️</span>
+          <span class="nav-label">好手气</span>
+        </a>
+      </nav>
+    </aside>
+
+    <div class="main-feed">
+      <header class="detail-header">
+        <h1 style="margin:0; font-size:1.15rem;">文章</h1>
+      </header>
+
+      <main style="padding:16px;">
+        <!-- 列表视图 -->
+        <div id="listView">
+          <div id="articleList" class="article-list">
+            <div class="no-results">加载中...</div>
+          </div>
+        </div>
+
+        <!-- 详情视图 -->
+        <div id="detailView" class="detail-view">
+          <button class="back-to-list" id="backBtn">← 返回列表</button>
+          <div id="articleDetail"></div>
+        </div>
+      </main>
+    </div>
+
+    <aside class="right-rail">
+      <div class="x-sidebar-header">
+        <span class="x-logo">𝕏</span>
+        <span>推荐</span>
+      </div>
+
+      <div class="ad-wrapper" style="margin-top:12px; min-height:280px;">
+        <ins class="adsbygoogle"
+             style="display:block; text-align:center;"
+             data-ad-layout="in-article"
+             data-ad-format="fluid"
+             data-ad-client="ca-pub-1805477885216561"
+             data-ad-slot="8781388318"></ins>
+      </div>
+
+      <div class="ad-wrapper" style="margin-top:12px; min-height:280px;">
+        <ins class="adsbygoogle"
+             style="display:block; text-align:center;"
+             data-ad-layout="in-article"
+             data-ad-format="fluid"
+             data-ad-client="ca-pub-1805477885216561"
+             data-ad-slot="8781388318"></ins>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    let articles = [];
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    async function loadArticles() {
+      try {
+        const res = await fetch('articles.json');
+        articles = await res.json();
+        renderList();
+      } catch (e) {
+        document.getElementById('articleList').innerHTML =
+          '<div class="no-results">加载失败，请检查 articles.json</div>';
+      }
+    }
+
+    function renderList() {
+      const container = document.getElementById('articleList');
+      if (!articles.length) {
+        container.innerHTML = '<div class="no-results">暂无文章</div>';
+        return;
+      }
+
+      container.innerHTML = articles.map(item => {
+        const excerpt = (item.content || '').replace(/\n/g, ' ').slice(0, 120);
+        return `
+          <div class="article-item" data-id="${item.id}">
+            <h3>${escapeHtml(item.title)}</h3>
+            <div class="meta">${escapeHtml(item.keywords || '无关键词')}</div>
+            <div class="excerpt">${escapeHtml(excerpt)}${excerpt.length >= 120 ? '...' : ''}</div>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.article-item').forEach(el => {
+        el.addEventListener('click', () => {
+          const id = Number(el.dataset.id);
+          showDetail(id);
+        });
+      });
+    }
+
+    function showDetail(id) {
+      const item = articles.find(a => a.id === id);
+      if (!item) return;
+
+      document.getElementById('articleDetail').innerHTML = `
+        <h2 style="margin-bottom:0.8rem; font-size:1.4rem;">${escapeHtml(item.title)}</h2>
+        <div class="meta" style="margin-bottom:1rem;">
+          <span class="tag">关键词：${escapeHtml(item.keywords || '无')}</span>
+        </div>
+        <div class="content" style="white-space:pre-wrap; line-height:1.8;">${escapeHtml(item.content)}</div>
+      `;
+
+      document.getElementById('listView').style.display = 'none';
+      document.getElementById('detailView').classList.add('show');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      setTimeout(initAds, 300);
+    }
+
+    function showList() {
+      document.getElementById('detailView').classList.remove('show');
+      document.getElementById('listView').style.display = 'block';
+    }
+
+    document.getElementById('backBtn').onclick = showList;
+
+    function initAds(retry = 0) {
+      const ads = document.querySelectorAll('.adsbygoogle:not([data-adsbygoogle-status])');
+      if (!ads.length) return;
+
+      if (typeof adsbygoogle === 'undefined') {
+        if (retry < 8) setTimeout(() => initAds(retry + 1), 400);
+        return;
+      }
+
+      ads.forEach(() => {
+        try {
+          (adsbygoogle = window.adsbygoogle || []).push({});
+        } catch (e) {}
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => initAds());
+
+    loadArticles();
+  </script>
+</body>
+</html>
